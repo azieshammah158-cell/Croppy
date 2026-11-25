@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# Django
+db.sqlite3
+db.sqlite3-journal
+*.log
+staticfiles/
+
+# Environment (keep the example file)
+.env
+.env.*
+!.env.example
+
+# User-uploaded media
+media/
+
+# Test / coverage tooling
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

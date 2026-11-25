@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Profile &middot; CropSense{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">Your profile</h1>
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Username</dt><dd class="col-sm-8">{{ profile.user.username }}</dd>
+          <dt class="col-sm-4">Name</dt><dd class="col-sm-8">{{ profile.user.get_full_name|default:"&mdash;" }}</dd>
+          <dt class="col-sm-4">Email</dt><dd class="col-sm-8">{{ profile.user.email|default:"&mdash;" }}</dd>
+          <dt class="col-sm-4">Role</dt><dd class="col-sm-8 text-capitalize">{{ profile.role }}</dd>
+          <dt class="col-sm-4">Phone</dt><dd class="col-sm-8">{{ profile.phone|default:"&mdash;" }}</dd>
+          <dt class="col-sm-4">Address</dt><dd class="col-sm-8">{{ profile.address|default:"&mdash;" }}</dd>
+          <dt class="col-sm-4">Member since</dt><dd class="col-sm-8">{{ profile.created_at|date:"j M Y" }}</dd>
+        </dl>
+        <a class="btn btn-outline-success mt-4" href="{% url 'accounts:password_change' %}">Change password</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

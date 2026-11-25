@@ -1,0 +1,29 @@
+body {
+  min-height: 100vh;
+}
+
+.card-stat .display-6 {
+  font-weight: 600;
+}
+
+#report-map {
+  height: 380px;
+  border-radius: 0.5rem;
+  z-index: 0;
+}
+
+.chart-box {
+  position: relative;
+  height: 280px;
+}
+
+.table-actions a {
+  text-decoration: none;
+}
+
+.report-thumb {
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 0.375rem;
+}

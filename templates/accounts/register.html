@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Register &middot; CropSense{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-1">Create an account</h1>
+        <p class="text-body-secondary small mb-3">
+          {% if request.resolver_match.url_name == 'register_agronomist' %}
+            Registering as an agronomist.
+          {% else %}
+            Registering as a farmer.
+          {% endif %}
+        </p>
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+          {% endif %}
+          {% for field in form %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              <input class="form-control {% if field.errors %}is-invalid{% endif %}"
+                     type="{{ field.field.widget.input_type|default:'text' }}"
+                     name="{{ field.html_name }}" id="{{ field.id_for_label }}"
+                     {% if field.value %}value="{{ field.value }}"{% endif %}>
+              {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+              {% for error in field.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-success w-100">Create account</button>
+        </form>
+        <p class="mt-3 mb-0 small">Already registered? <a href="{% url 'accounts:login' %}">Log in</a>.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
