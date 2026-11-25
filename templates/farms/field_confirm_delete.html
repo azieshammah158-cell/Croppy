@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Delete field &middot; CropSense{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card border-danger shadow-sm">
+      <div class="card-body">
+        <h1 class="h4 text-danger">Delete field</h1>
+        <p>Delete <strong>{{ field.name }}</strong> and all its crop plantings? This cannot be undone.</p>
+        <form method="post">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger">Delete permanently</button>
+          <a class="btn btn-link" href="{% url 'farms:field_detail' field.pk %}">Cancel</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

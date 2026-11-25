@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}Edit crop{% else %}New crop{% endif %} &middot; CropSense{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-1">{% if object %}Edit crop planting{% else %}New crop planting{% endif %}</h1>
+        {% if field %}<p class="text-body-secondary small">Field: {{ field.name }} ({{ field.farm.name }})</p>{% endif %}
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% include "includes/form_fields.html" %}
+          <button type="submit" class="btn btn-success">Save crop</button>
+          <a class="btn btn-link" href="{% if object %}{% url 'farms:crop_detail' object.field_id object.pk %}{% elif field %}{% url 'farms:field_detail' field.pk %}{% else %}{% url 'farms:farm_list' %}{% endif %}">Cancel</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ crop.crop_type }} &middot; CropSense{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb mb-1">
+    <li class="breadcrumb-item"><a href="{% url 'farms:farm_list' %}">Farms</a></li>
+    <li class="breadcrumb-item"><a href="{{ field.farm.get_absolute_url }}">{{ field.farm.name }}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'farms:field_detail' field.pk %}">{{ field.name }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ crop.crop_type }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <h1 class="h3 mb-0">{{ crop.crop_type }} <span class="text-body-secondary fs-5">{{ crop.variety }}</span></h1>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-success" href="{% url 'reports:report_create' %}?crop_planting={{ crop.pk }}">
+      <i class="bi bi-clipboard-plus"></i> Report a problem
+    </a>
+    <a class="btn btn-outline-secondary" href="{% url 'farms:crop_edit' field.pk crop.pk %}">Edit</a>
+    <a class="btn btn-outline-danger" href="{% url 'farms:crop_delete' field.pk crop.pk %}">Delete</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-5">Field</dt><dd class="col-7">{{ field.name }}</dd>
+          <dt class="col-5">Farm</dt><dd class="col-7">{{ field.farm.name }}</dd>
+          <dt class="col-5">Planted</dt><dd class="col-7">{{ crop.planting_date|date:"j M Y" }}</dd>
+          <dt class="col-5">Expected harvest</dt><dd class="col-7">{{ crop.expected_harvest_date|date:"j M Y" }}</dd>
+          <dt class="col-5">Days to harvest</dt><dd class="col-7">{{ crop.days_until_harvest }}</dd>
+          <dt class="col-5">Status</dt><dd class="col-7 text-capitalize">{{ crop.get_status_display }}</dd>
+          <dt class="col-5">Area</dt><dd class="col-7">{{ crop.area_hectares }} ha</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Recent reports</div>
+      <ul class="list-group list-group-flush">
+        {% for report in crop.reports.all|slice:":5" %}
+          <li class="list-group-item d-flex justify-content-between align-items-center">
+            <span>
+              {{ report.date_observed|date:"j M Y" }}
+              <span class="text-body-secondary small">{{ report.predicted_disease|default:"Undiagnosed" }}</span>
+            </span>
+            <a class="btn btn-sm btn-outline-success" href="{% url 'reports:report_detail' report.pk %}">View</a>
+          </li>
+        {% empty %}
+          <li class="list-group-item text-body-secondary">No reports for this crop yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+{% endblock %}

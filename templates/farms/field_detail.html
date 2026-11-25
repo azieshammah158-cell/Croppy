@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}{{ field.name }} &middot; CropSense{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb mb-1">
+    <li class="breadcrumb-item"><a href="{% url 'farms:farm_list' %}">Farms</a></li>
+    <li class="breadcrumb-item"><a href="{{ field.farm.get_absolute_url }}">{{ field.farm.name }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ field.name }}</li>
+  </ol>
+</nav>
+
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ field.name }}</h1>
+    <p class="text-body-secondary mb-0">
+      <span class="text-capitalize">{{ field.get_soil_type_display }}</span> soil &middot;
+      {{ field.area_hectares }} ha
+      {% if field.gps_lat and field.gps_lng %}&middot; {{ field.gps_lat }}, {{ field.gps_lng }}{% endif %}
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-success" href="{% url 'farms:crop_create' field.pk %}">
+      <i class="bi bi-plus-lg"></i> Add crop
+    </a>
+    <a class="btn btn-outline-secondary" href="{% url 'farms:field_edit' field.pk %}">Edit</a>
+    <a class="btn btn-outline-danger" href="{% url 'farms:field_delete' field.pk %}">Delete</a>
+  </div>
+</div>
+
+{% if field.description %}<p>{{ field.description }}</p>{% endif %}
+
+<div class="card shadow-sm">
+  <div class="card-header bg-white fw-semibold">Crop plantings</div>
+  {% if plantings %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr><th>Crop</th><th>Variety</th><th>Planted</th><th>Harvest</th><th>Status</th><th class="text-end"></th></tr>
+        </thead>
+        <tbody>
+          {% for crop in plantings %}
+            <tr>
+              <td><a href="{% url 'farms:crop_detail' field.pk crop.pk %}">{{ crop.crop_type }}</a></td>
+              <td>{{ crop.variety|default:"&mdash;" }}</td>
+              <td>{{ crop.planting_date|date:"j M Y" }}</td>
+              <td>
+                {{ crop.expected_harvest_date|date:"j M Y" }}
+                {% if crop.is_near_harvest %}<span class="badge text-bg-warning">soon</span>{% endif %}
+              </td>
+              <td class="text-capitalize">{{ crop.get_status_display }}</td>
+              <td class="text-end table-actions">
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'farms:crop_edit' field.pk crop.pk %}">Edit</a>
+                <a class="btn btn-sm btn-outline-danger" href="{% url 'farms:crop_delete' field.pk crop.pk %}">Delete</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="card-body text-body-secondary">
+      No crops planted here yet. <a href="{% url 'farms:crop_create' field.pk %}">Add a crop</a>.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

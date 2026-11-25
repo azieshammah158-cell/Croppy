@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ farm.name }} &middot; CropSense{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card border-danger shadow-sm">
+      <div class="card-body">
+        <h1 class="h4 text-danger">Delete farm</h1>
+        <p>Delete <strong>{{ farm.name }}</strong>? All its fields and crop plantings will be removed.
+          Disease reports will be kept but no longer linked to a crop.</p>
+        <form method="post">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger">Delete permanently</button>
+          <a class="btn btn-link" href="{{ farm.get_absolute_url }}">Cancel</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

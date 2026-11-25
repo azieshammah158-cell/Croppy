@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}{{ farm.name }} &middot; CropSense{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-1">
+        <li class="breadcrumb-item"><a href="{% url 'farms:farm_list' %}">Farms</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ farm.name }}</li>
+      </ol>
+    </nav>
+    <h1 class="h3 mb-0">{{ farm.name }}</h1>
+    <p class="text-body-secondary mb-0">
+      {{ farm.location_name|default:"No location set" }} &middot; owner {{ farm.owner.user.username }}
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-success" href="{% url 'farms:field_create' farm.pk %}">
+      <i class="bi bi-plus-lg"></i> Add field
+    </a>
+    <a class="btn btn-outline-secondary" href="{% url 'farms:farm_edit' farm.pk %}">Edit</a>
+    <a class="btn btn-outline-danger" href="{% url 'farms:farm_delete' farm.pk %}">Delete</a>
+  </div>
+</div>
+
+{% if farm.description %}<p>{{ farm.description }}</p>{% endif %}
+
+<div class="card shadow-sm">
+  <div class="card-header bg-white fw-semibold">Fields</div>
+  {% if fields %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Name</th><th>Soil</th><th class="text-end">Area (ha)</th>
+            <th>GPS</th><th class="text-end">Crops</th><th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for field in fields %}
+            <tr>
+              <td><a href="{% url 'farms:field_detail' field.pk %}">{{ field.name }}</a></td>
+              <td class="text-capitalize">{{ field.get_soil_type_display }}</td>
+              <td class="text-end">{{ field.area_hectares }}</td>
+              <td class="small text-body-secondary">
+                {% if field.gps_lat and field.gps_lng %}{{ field.gps_lat }}, {{ field.gps_lng }}{% else %}&mdash;{% endif %}
+              </td>
+              <td class="text-end">{{ field.plantings.count }}</td>
+              <td class="text-end table-actions">
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'farms:field_edit' field.pk %}">Edit</a>
+                <a class="btn btn-sm btn-outline-danger" href="{% url 'farms:field_delete' field.pk %}">Delete</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="card-body text-body-secondary">
+      No fields yet. <a href="{% url 'farms:field_create' farm.pk %}">Add the first field</a>.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Farms &middot; CropSense{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Farms</h1>
+  <a class="btn btn-success" href="{% url 'farms:farm_create' %}">
+    <i class="bi bi-plus-lg"></i> New farm
+  </a>
+</div>
+
+{% if farms %}
+  <div class="row g-3">
+    {% for farm in farms %}
+      <div class="col-md-6 col-lg-4">
+        <div class="card h-100 shadow-sm">
+          <div class="card-body">
+            <h2 class="h5 card-title mb-1">
+              <a class="link-dark text-decoration-none" href="{{ farm.get_absolute_url }}">{{ farm.name }}</a>
+            </h2>
+            <p class="text-body-secondary small mb-2">
+              Owner: {{ farm.owner.user.username }}
+              {% if farm.location_name %}&middot; {{ farm.location_name }}{% endif %}
+            </p>
+            {% if farm.description %}<p class="card-text small">{{ farm.description|truncatechars:120 }}</p>{% endif %}
+            <span class="badge text-bg-success-subtle text-success-emphasis">
+              {{ farm.fields.count }} field{{ farm.fields.count|pluralize }}
+            </span>
+          </div>
+          <div class="card-footer bg-transparent d-flex justify-content-between">
+            <a class="btn btn-sm btn-outline-success" href="{{ farm.get_absolute_url }}">View fields</a>
+            {% if farm.owner == user.profile or user.profile.role == 'admin' or user.profile.role == 'agronomist' %}
+              <a class="btn btn-sm btn-outline-secondary" href="{% url 'farms:farm_edit' farm.pk %}">Edit</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="alert alert-info">
+    No farms yet. <a href="{% url 'farms:farm_create' %}" class="alert-link">Create your first farm</a>.
+  </div>
+{% endif %}
+{% endblock %}
