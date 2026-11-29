@@ -60,6 +60,7 @@ Croppy/
    | `DIAGNOSIS_MODEL_PATH` | `diagnosis/ml/crop_disease_model.onnx` | Path to the model file |
    | `MAX_UPLOAD_SIZE` | `10485760` | Max upload size in bytes (10MB) |
    | `ALLOWED_IMAGE_TYPES` | `jpeg,png,webp` | Allowed image MIME types |
+   | `MEDIA_ROOT` | `media/` | Where uploads are stored (mount a volume in production) |
    | `CSRF_TRUSTED_ORIGINS` | *(empty)* | Required behind a proxy / custom domain |
    | `SECURE_SSL_REDIRECT` | `False` | Set `True` on an HTTPS deployment |
 
@@ -226,7 +227,7 @@ The suite runs against the real URLconf and covers:
 - **`tests/test_backend_api.py`** — diagnosis API validation and success paths, registration role assignment, farm/field/crop ownership scoping, report scoping, health probe
 - **`tests/test_diagnosis_backend.py`** — ONNX model loading and inference, dummy backend, image validation, MIME detection, upload rewinding
 
-GitHub Actions runs `check`, `makemigrations --check`, `collectstatic` and the full suite on every push and pull request (`.github/workflows/tests.yml`).
+GitHub Actions runs `check`, `makemigrations --check`, `collectstatic` and the full suite on every push and pull request, then builds the Docker image and smoke tests `/healthz/` inside the running container (`.github/workflows/tests.yml`).
 
 ## Deployment
 
@@ -252,9 +253,66 @@ python manage.py migrate
 python manage.py collectstatic --noinput
 ```
 
-### Option A — PaaS (Render / Railway / Heroku)
+### Option A — PaaS (Render / Railway / Fly.io)
 
-`Procfile` starts Gunicorn. Release command: `python manage.py migrate --noinput`.
+All three platforms use the same contract: a Gunicorn process from `Procfile`, a
+`python manage.py migrate --noinput` release step, a PostgreSQL `DATABASE_URL`,
+and a volume mounted at `MEDIA_ROOT`. Pick one:
+
+**Render**
+
+1. New → Blueprint (or Web Service) pointing at this repository; it detects `Procfile`.
+2. Release command: `python manage.py migrate --noinput`.
+3. Create a Render PostgreSQL instance and copy its *Internal Database URL* into `DATABASE_URL`.
+4. Add a disk (e.g. 1 GB) mounted at `/data`, and set `MEDIA_ROOT=/data/media`.
+5. Set the environment from the table above, with `ALLOWED_HOSTS` and
+   `CSRF_TRUSTED_ORIGINS` using the `*.onrender.com` hostname you were given.
+
+**Railway**
+
+1. New Project → Deploy from repo; add a PostgreSQL plugin (it injects `DATABASE_URL`).
+2. Deploy command: `python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT`.
+3. Attach a volume mounted at `/data` and set `MEDIA_ROOT=/data/media`.
+4. Generate a public domain, then set `ALLOWED_HOSTS` / `CSRF_TRUSTED_ORIGINS` to it.
+
+**Fly.io**
+
+```bash
+fly launch --no-deploy          # keep the existing Dockerfile
+fly postgres create            # then: fly postgres attach <db-name>
+fly volumes create croppy_media --size 1
+fly secrets set SECRET_KEY=... ALLOWED_HOSTS=croppy.fly.dev \
+  CSRF_TRUSTED_ORIGINS=https://croppy.fly.dev SECURE_SSL_REDIRECT=True
+fly deploy
+```
+
+Add this to `fly.toml` so uploads land on the volume:
+
+```toml
+[[mounts]]
+  source = "croppy_media"
+  destination = "/data"
+
+[env]
+  MEDIA_ROOT = "/data/media"
+```
+
+Then run the release step once: `fly ssh console -C "python manage.py migrate --noinput"`.
+
+### Verify the staging deployment from outside
+
+`/healthz/` is public and checks the database, so it is the one request that
+proves the container, the settings and the database are all wired up. From your
+machine, not from the host's shell:
+
+```bash
+curl -fsS https://<your-staging-host>/healthz/
+# {"status": "ok", "database": "ok"}
+```
+
+A non-200 here (or a 400 from `ALLOWED_HOSTS`) means the deployment is not ready
+even if the build succeeded. Worth adding the same URL as the platform's health
+check so bad deploys stop receiving traffic.
 
 ### Option B — Docker
 
@@ -267,6 +325,6 @@ The image installs runtime dependencies only, collects static files, runs migrat
 
 ### Operational notes
 
-- **Media uploads**: `MEDIA_ROOT` must be writable. Django only serves media when `DEBUG=True`, so on a real deployment point `MEDIA_URL` at object storage (S3, Cloudflare R2, etc.) or serve the directory from the reverse proxy. Uploaded report images are stored on that storage; the diagnosis service only writes a temporary copy under `MEDIA_ROOT` and deletes it after each request.
+- **Media uploads**: `MEDIA_ROOT` must be writable *and* persistent — it defaults to `BASE_DIR/media`, which on a container platform is the ephemeral writable layer, so mount a volume and set `MEDIA_ROOT` to it (see the platform steps above). Django only serves media when `DEBUG=True`, so on a real deployment serve that directory from the reverse proxy or swap in object storage. The diagnosis service also writes a temporary copy under `MEDIA_ROOT` and deletes it after each request.
 - **Workers**: each Gunicorn worker loads its own ONNX session (~9 MB of weights, float32), so memory is dominated by the model file per worker. Increase `--workers` before raising `--threads`.
 - **Async diagnosis**: the `run_diagnosis()` call is synchronous by design; move it to Celery if volumes grow.
