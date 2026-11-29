@@ -187,6 +187,18 @@ def test_detect_mime_type():
 # ── End-to-end run_diagnosis ──────────────────────────────────────────
 
 
+def test_relative_model_path_resolves_against_project_root(tmp_path, settings, monkeypatch):
+    """A relative DIAGNOSIS_MODEL_PATH must not depend on the working directory."""
+    settings.DIAGNOSIS_BACKEND = "onnx"
+    settings.DIAGNOSIS_MODEL_PATH = "diagnosis/ml/crop_disease_model.onnx"
+    monkeypatch.chdir(tmp_path)
+
+    backend = get_backend()
+
+    assert isinstance(backend, ONNXBackend)
+    assert backend._loaded is True
+
+
 def test_run_diagnosis_with_configured_backend(tmp_path, settings):
     settings.DIAGNOSIS_BACKEND = "onnx"
     img_path = tmp_path / "leaf.jpg"

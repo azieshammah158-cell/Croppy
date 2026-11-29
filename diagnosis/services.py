@@ -18,7 +18,9 @@ def get_backend() -> DiagnosisBackend:
     from django.conf import settings
 
     backend_name = getattr(settings, "DIAGNOSIS_BACKEND", "dummy")
-    model_path = getattr(settings, "DIAGNOSIS_MODEL_PATH", None) or None
+    model_path = _resolve_model_path(
+        getattr(settings, "DIAGNOSIS_MODEL_PATH", None) or None, settings.BASE_DIR
+    )
 
     if backend_name == "onnx":
         if not model_path:
@@ -33,6 +35,21 @@ def get_backend() -> DiagnosisBackend:
     if default_onnx.exists():
         return ONNXBackend(model_path=str(default_onnx))
     return DummyBackend()
+
+
+def _resolve_model_path(model_path, base_dir):
+    """Make a relative DIAGNOSIS_MODEL_PATH resolve against the project root.
+
+    Without this, a path like ``diagnosis/ml/model.onnx`` only works when the
+    process happens to be started from the project directory.
+    """
+    if not model_path:
+        return None
+    path = str(model_path)
+    if os.path.isabs(path) or os.path.exists(path):
+        return path
+    candidate = os.path.join(str(base_dir), path)
+    return candidate if os.path.exists(candidate) else path
 
 
 def run_diagnosis(image_path: str) -> dict:
