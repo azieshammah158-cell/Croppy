@@ -61,6 +61,11 @@ Croppy/
    | `MAX_UPLOAD_SIZE` | `10485760` | Max upload size in bytes (10MB) |
    | `ALLOWED_IMAGE_TYPES` | `jpeg,png,webp` | Allowed image MIME types |
    | `MEDIA_ROOT` | `media/` | Where uploads are stored (mount a volume in production) |
+   | `USE_S3_MEDIA` | `False` | Store uploads in S3-compatible object storage instead of `MEDIA_ROOT` |
+   | `AWS_STORAGE_BUCKET_NAME` | *(unset)* | Bucket name, required when `USE_S3_MEDIA=True` |
+   | `AWS_S3_ENDPOINT_URL` | *(unset)* | Custom endpoint for R2/B2/Wasabi/MinIO (omit for AWS S3) |
+   | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | *(unset)* | Bucket credentials |
+   | `AWS_S3_REGION_NAME` | *(unset)* | Region (`auto` for R2, e.g. `eu-west-1` for S3) |
    | `CSRF_TRUSTED_ORIGINS` | *(empty)* | Required behind a proxy / custom domain |
    | `SECURE_SSL_REDIRECT` | `False` | Set `True` on an HTTPS deployment |
 
@@ -257,7 +262,8 @@ python manage.py collectstatic --noinput
 
 All three platforms use the same contract: a Gunicorn process from `Procfile`, a
 `python manage.py migrate --noinput` release step, a PostgreSQL `DATABASE_URL`,
-and a volume mounted at `MEDIA_ROOT`. Pick one:
+and persistent storage for uploads — either a volume mounted at `MEDIA_ROOT` or
+an S3-compatible bucket (see below). Pick one:
 
 **Render**
 
@@ -299,6 +305,28 @@ Add this to `fly.toml` so uploads land on the volume:
 
 Then run the release step once: `fly ssh console -C "python manage.py migrate --noinput"`.
 
+### Object storage for uploads (instead of a volume)
+
+If you would rather not manage a disk — or you run more than one instance — keep
+uploads in S3-compatible object storage. The image ships with `django-storages`,
+so it works with AWS S3, Cloudflare R2 (no egress fees), Backblaze B2, Wasabi and
+MinIO:
+
+```bash
+USE_S3_MEDIA=True
+AWS_STORAGE_BUCKET_NAME=croppy-media
+AWS_S3_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com   # R2; omit for AWS S3
+AWS_S3_REGION_NAME=auto                                             # R2; e.g. eu-west-1 for S3
+AWS_ACCESS_KEY_ID=...
+AWS_SECRET_ACCESS_KEY=...
+```
+
+Buckets are treated as private by default, so file URLs are signed and expire.
+For a public bucket behind a custom domain also set `AWS_QUERYSTRING_AUTH=False`
+and `AWS_S3_CUSTOM_DOMAIN=cdn.example.com`. While `USE_S3_MEDIA=True`,
+`MEDIA_ROOT` is ignored; files already uploaded to the volume are not migrated
+automatically, so switch this before going live or copy the objects across.
+
 ### Verify the staging deployment from outside
 
 `/healthz/` is public and checks the database, so it is the one request that
@@ -325,6 +353,6 @@ The image installs runtime dependencies only, collects static files, runs migrat
 
 ### Operational notes
 
-- **Media uploads**: `MEDIA_ROOT` must be writable *and* persistent — it defaults to `BASE_DIR/media`, which on a container platform is the ephemeral writable layer, so mount a volume and set `MEDIA_ROOT` to it (see the platform steps above). Django only serves media when `DEBUG=True`, so on a real deployment serve that directory from the reverse proxy or swap in object storage. The diagnosis service also writes a temporary copy under `MEDIA_ROOT` and deletes it after each request.
+- **Media uploads**: choose one of two persistent stores. A volume: `MEDIA_ROOT` must be writable *and* persistent — it defaults to `BASE_DIR/media`, which on a container platform is the ephemeral writable layer, so mount a volume and set `MEDIA_ROOT` to it (see the platform steps above); Django only serves that directory when `DEBUG=True`, so serve it from the reverse proxy in production. Or object storage: set `USE_S3_MEDIA=True` with a bucket (see above), which also keeps uploads working across multiple instances. The diagnosis service writes a temporary copy to local storage during each request either way.
 - **Workers**: each Gunicorn worker loads its own ONNX session (~9 MB of weights, float32), so memory is dominated by the model file per worker. Increase `--workers` before raising `--threads`.
 - **Async diagnosis**: the `run_diagnosis()` call is synchronous by design; move it to Celery if volumes grow.

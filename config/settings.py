@@ -136,13 +136,43 @@ STORAGES = {
 }
 
 # Media files
-# Uploaded images must survive container restarts and redeploys: point
-# MEDIA_ROOT at a mounted volume (Render disk, Fly volume, Railway volume) or
-# at a shared directory in production. Relative paths resolve against BASE_DIR.
+# Uploaded images must survive container restarts and redeploys. Two supported
+# options:
+#   1. A mounted volume (Render disk, Fly volume, Railway volume): point
+#      MEDIA_ROOT at the mount. Relative paths resolve against BASE_DIR.
+#   2. S3-compatible object storage (AWS S3, Cloudflare R2, Backblaze B2,
+#      Wasabi, MinIO): set USE_S3_MEDIA=True plus the bucket and credentials.
+#      MEDIA_ROOT is then unused.
 MEDIA_URL = env("MEDIA_URL", default="/media/")
 MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 if not MEDIA_ROOT.is_absolute():
     MEDIA_ROOT = BASE_DIR / MEDIA_ROOT
+
+USE_S3_MEDIA = env.bool("USE_S3_MEDIA", default=False)
+if USE_S3_MEDIA:
+    s3_options = {
+        "bucket_name": env("AWS_STORAGE_BUCKET_NAME"),
+        # Private buckets serve uploads through expiring signed URLs; turn this
+        # off when the bucket (or custom domain) is public.
+        "querystring_auth": env.bool("AWS_QUERYSTRING_AUTH", default=True),
+        "file_overwrite": env.bool("AWS_S3_FILE_OVERWRITE", default=False),
+    }
+    # Empty strings mean "not set" (e.g. credentials come from an instance role).
+    for option, variable in (
+        ("access_key", "AWS_ACCESS_KEY_ID"),
+        ("secret_key", "AWS_SECRET_ACCESS_KEY"),
+        ("endpoint_url", "AWS_S3_ENDPOINT_URL"),
+        ("region_name", "AWS_S3_REGION_NAME"),
+        ("custom_domain", "AWS_S3_CUSTOM_DOMAIN"),
+        ("default_acl", "AWS_DEFAULT_ACL"),
+    ):
+        value = env(variable, default="").strip()
+        if value:
+            s3_options[option] = value
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": s3_options,
+    }
 
 # Uploaded files are streamed to disk above this threshold instead of memory,
 # which keeps large diagnosis images from exhausting the worker.
