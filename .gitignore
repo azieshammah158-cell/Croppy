@@ -32,3 +32,6 @@ htmlcov/
 Thumbs.db
 .vscode/
 .idea/
+
+# ML datasets and feature caches (never commit these)
+diagnosis/ml/data/

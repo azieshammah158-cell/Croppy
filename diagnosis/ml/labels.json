@@ -1,1 +1,8 @@
-["healthy", "early_blight", "late_blight", "rust", "powdery_mildew", "leaf_spot"]
+[
+  "healthy",
+  "early_blight",
+  "late_blight",
+  "rust",
+  "powdery_mildew",
+  "leaf_spot"
+]

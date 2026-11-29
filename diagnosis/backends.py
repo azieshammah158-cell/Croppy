@@ -203,8 +203,13 @@ class TFLiteBackend(DiagnosisBackend):
 class ONNXBackend(DiagnosisBackend):
     """ONNX Runtime backend for crop disease inference.
 
-    Loads a lightweight CNN exported to ONNX and runs it with onnxruntime.
-    Falls back to DummyBackend if the model or onnxruntime is unavailable.
+    Loads a MobileNetV2 trained on PlantVillage (see ``diagnosis/ml/``) and
+    runs it with onnxruntime on CPU. Falls back to DummyBackend if the model,
+    onnxruntime or the input cannot be handled.
+
+    The model contract is the ImageNet one: 224x224 RGB, NCHW float32,
+    pixel/255 then ``(x - mean) / std`` with the ImageNet statistics. The same
+    preprocessing lives in ``diagnosis/ml/dataset.py:preprocess``.
     """
 
     DEFAULT_LABELS = [
@@ -215,6 +220,12 @@ class ONNXBackend(DiagnosisBackend):
         "powdery_mildew",
         "leaf_spot",
     ]
+
+    # ImageNet preprocessing the exported model was trained with.
+    INPUT_SIZE = 224
+    RESIZE_SIZE = 256
+    MEAN = (0.485, 0.456, 0.406)
+    STD = (0.229, 0.224, 0.225)
 
     def __init__(self, model_path: Optional[str] = None, labels: Optional[list] = None):
         self.model_path = model_path
@@ -253,11 +264,20 @@ class ONNXBackend(DiagnosisBackend):
             self._loaded = False
 
     def _preprocess(self, image_path: str) -> np.ndarray:
-        img = Image.open(image_path).convert("RGB").resize((64, 64))
+        """Resize shorter side to 256, centre-crop 224, ImageNet-normalise."""
+        img = Image.open(image_path).convert("RGB").resize(
+            (self.RESIZE_SIZE, self.RESIZE_SIZE), Image.BILINEAR
+        )
+        offset = (self.RESIZE_SIZE - self.INPUT_SIZE) // 2
+        img = img.crop((offset, offset, offset + self.INPUT_SIZE, offset + self.INPUT_SIZE))
+
         arr = np.asarray(img, dtype=np.float32) / 255.0
+        arr = (arr - np.asarray(self.MEAN, dtype=np.float32)) / np.asarray(
+            self.STD, dtype=np.float32
+        )
         # HWC -> CHW, add batch dim
         arr = np.transpose(arr, (2, 0, 1))[np.newaxis, ...]
-        return arr
+        return np.ascontiguousarray(arr, dtype=np.float32)
 
     def predict(self, image_path: str) -> Dict[str, Any]:
         if not self._loaded or self.session is None:

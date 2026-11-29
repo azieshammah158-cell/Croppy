@@ -15,6 +15,7 @@ db.sqlite3-journal
 *.log
 media/
 staticfiles/
+diagnosis/ml/data/
 .pytest_cache/
 .coverage
 htmlcov/

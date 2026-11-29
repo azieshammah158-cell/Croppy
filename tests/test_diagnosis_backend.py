@@ -71,6 +71,34 @@ def test_onnx_model_is_packaged_and_loads():
     ]
 
 
+def test_onnx_model_expects_224_rgb_input():
+    import onnxruntime as ort
+    from django.conf import settings
+
+    session = ort.InferenceSession(
+        settings.DIAGNOSIS_MODEL_PATH, providers=["CPUExecutionProvider"]
+    )
+    shape = session.get_inputs()[0].shape
+    # NCHW with a dynamic batch dimension.
+    assert shape[1:] == [3, 224, 224]
+    assert session.get_outputs()[0].shape[-1] == len(ONNXBackend.DEFAULT_LABELS)
+
+
+def test_onnx_preprocess_matches_model_contract(tmp_path):
+    img_path = tmp_path / "leaf.jpg"
+    img_path.write_bytes(_jpeg_bytes(color=(60, 150, 70), size=(640, 480)))
+
+    backend = ONNXBackend(model_path=None)
+    array = backend._preprocess(str(img_path))
+
+    assert array.shape == (1, 3, 224, 224)
+    assert array.dtype == "float32"
+    # ImageNet normalisation must be applied: 0..1 scaling alone would keep
+    # every channel non-negative, while mean-centring pushes them negative.
+    assert array.min() < 0
+    assert array.max() < 3.0
+
+
 def test_onnx_backend_returns_valid_prediction(tmp_path):
     from django.conf import settings
 
