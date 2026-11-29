@@ -56,12 +56,16 @@ class UserFactory(factory.django.DjangoModelFactory):
         if not create or extracted is False:
             return
         role = extracted.get("role", "farmer") if isinstance(extracted, dict) else "farmer"
-        Profile.objects.get_or_create(user=self, defaults={"role": role})
+        profile, _ = Profile.objects.get_or_create(user=self)
+        if profile.role != role:
+            profile.role = role
+            profile.save(update_fields=["role"])
 
 
 class ProfileFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = Profile
+        django_get_or_create = ("user",)
 
     user = factory.SubFactory(UserFactory, profile=False)
     role = "farmer"

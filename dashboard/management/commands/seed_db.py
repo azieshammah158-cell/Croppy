@@ -1,8 +1,10 @@
 from django.core.management.base import BaseCommand
 from django.db import transaction
+from django.utils import timezone
 from farms.models import Farm, Field, CropPlanting
 from knowledge.models import Disease
 from reports.models import DiseaseReport, Diagnosis, TreatmentRecommendation, ReportImage
+from dashboard.models import OutbreakAlert
 from accounts.models import Profile
 import random
 from datetime import date, timedelta
@@ -44,15 +46,17 @@ class Command(BaseCommand):
             username="admin1", defaults={"is_staff": True, "is_superuser": True}
         )
 
-        farmer_profile, _ = Profile.objects.get_or_create(
-            user=farmer_user, defaults={"role": "farmer"}
-        )
-        agronomist_profile, _ = Profile.objects.get_or_create(
-            user=agronomist_user, defaults={"role": "agronomist"}
-        )
-        admin_profile, _ = Profile.objects.get_or_create(
-            user=admin_user, defaults={"role": "admin"}
-        )
+        farmer_profile, _ = Profile.objects.get_or_create(user=farmer_user)
+        farmer_profile.role = "farmer"
+        farmer_profile.save(update_fields=["role"])
+
+        agronomist_profile, _ = Profile.objects.get_or_create(user=agronomist_user)
+        agronomist_profile.role = "agronomist"
+        agronomist_profile.save(update_fields=["role"])
+
+        admin_profile, _ = Profile.objects.get_or_create(user=admin_user)
+        admin_profile.role = "admin"
+        admin_profile.save(update_fields=["role"])
 
         # Create farms
         crops_affected = [
@@ -165,7 +169,7 @@ class Command(BaseCommand):
             field = random.choice(farm.fields.all())
             
             # Get a related crop planting
-            crop_planting = field.plantings.order("?").first()
+            crop_planting = field.plantings.order_by("?").first()
             if not crop_planting:
                 crop_planting = CropPlanting.objects.create(
                     field=field,
@@ -178,7 +182,7 @@ class Command(BaseCommand):
                 )
 
             # Random date in last 30 days
-            date_observed = date.today() - timedelta(days=random.randint(0, 30))
+            date_observed = timezone.now() - timedelta(days=random.randint(0, 30))
 
             # Select random symptoms
             n_symptoms = random.randint(2, 5)
@@ -200,7 +204,7 @@ class Command(BaseCommand):
 
             # Add some images (simulate)
             if random.choice([True, False]):
-                DiseaseReportImage.objects.create(
+                ReportImage.objects.create(
                     report=report,
                     image=f"reports/images/report_{i+1}_1.jpg",
                     caption="Plant leaf showing symptoms",
@@ -212,12 +216,21 @@ class Command(BaseCommand):
             disease_slug = result.get("disease_slug", "healthy")
 
             # Create or update diagnosis
-            diagnosis, created = Diagnosis.objects.get_or_create(report=report)
-            diagnosis.predicted_disease = disease_slug
-            diagnosis.confidence = round(random.uniform(0.7, 0.95), 4)
-            diagnosis.status = diagnosis.DiagnosisStatusChoices.PREDICTED
-            diagnosis.recommended_treatment = f"Treatment for {disease_slug}"
-            diagnosis.save()
+            diagnosis, created = Diagnosis.objects.get_or_create(
+                report=report,
+                defaults={
+                    "predicted_disease": disease_slug,
+                    "confidence": round(random.uniform(0.7, 0.95), 4),
+                    "status": Diagnosis.DiagnosisStatusChoices.PREDICTED,
+                    "recommended_treatment": f"Treatment for {disease_slug}",
+                },
+            )
+            if not created:
+                diagnosis.predicted_disease = disease_slug
+                diagnosis.confidence = round(random.uniform(0.7, 0.95), 4)
+                diagnosis.status = Diagnosis.DiagnosisStatusChoices.PREDICTED
+                diagnosis.recommended_treatment = f"Treatment for {disease_slug}"
+                diagnosis.save()
 
             # Create treatment recommendation
             TreatmentRecommendation.objects.get_or_create(
@@ -231,13 +244,10 @@ class Command(BaseCommand):
 
         # Create some outbreak alerts
         # Check for reports with same disease within threshold
-        from django.utils import timezone as tz
-        from datetime import timedelta
-        
         for disease in Disease.objects.all()[:3]:
             recent_reports = DiseaseReport.objects.filter(
-                predicted_disease=disease.name,
-                date_observed__gte=tz.now().date() - timedelta(days=14),
+                diagnosis__predicted_disease=disease.name,
+                date_observed__gte=timezone.now() - timedelta(days=14),
             ).count()
             
             if recent_reports >= 3:

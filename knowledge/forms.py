@@ -5,6 +5,14 @@ from .models import Disease
 class DiseaseForm(forms.ModelForm):
     """Form for creating/editing diseases."""
 
+    # The model defaults symptoms to {}, but forms.JSONField treats {} as
+    # empty, so make the field optional explicitly.
+    symptoms = forms.JSONField(
+        required=False,
+        initial=dict,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
+
     class Meta:
         model = Disease
         fields = [
@@ -20,7 +28,6 @@ class DiseaseForm(forms.ModelForm):
             "is_active",
         ]
         widgets = {
-            "symptoms": forms.Textarea(attrs={"rows": 3}),
             "causes": forms.Textarea(attrs={"rows": 3}),
             "prevention": forms.Textarea(attrs={"rows": 3}),
             "treatment": forms.Textarea(attrs={"rows": 3}),

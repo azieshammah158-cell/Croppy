@@ -121,7 +121,9 @@ class ReportCreateView(LoginRequiredMixin, CreateView):
 
         validation_error = None
         for uploaded_file in uploaded_files:
-            _, error = validate_and_process_image(uploaded_file)
+            temp_path, error = validate_and_process_image(uploaded_file)
+            if temp_path and os.path.exists(temp_path):
+                os.remove(temp_path)
             if error:
                 validation_error = error
                 break
@@ -160,15 +162,24 @@ class ReportCreateView(LoginRequiredMixin, CreateView):
         return reverse("reports:report_detail", args=[self.object.pk])
 
 
-class ReportDetailView(DetailView):
+class ReportDetailView(LoginRequiredMixin, DetailView):
     """Display report details."""
 
     model = DiseaseReport
     template_name = "reports/report_detail.html"
+    pk_url_kwarg = "report_pk"
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        profile = self.request.user.profile
+        if profile.role in ("agronomist", "admin"):
+            return qs
+        return qs.filter(reporter=profile)
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         report = self.object
+        ctx["report"] = report
         # Add diagnosis if exists
         ctx["diagnosis"] = getattr(report, "diagnosis", None)
         # Add images

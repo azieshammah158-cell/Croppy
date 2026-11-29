@@ -53,12 +53,12 @@ class RegisterView(SuccessMessageMixin, CreateView):
         url_name = self.request.resolver_match.url_name
         role = "agronomist" if url_name == "register_agronomist" else "farmer"
         response = super().form_valid(form)
-        # Create profile with role
+        # The post_save signal creates the profile; make sure the role is right.
         from accounts.models import Profile
-        Profile.objects.get_or_create(
-            user=form.instance,
-            defaults={"role": role},
-        )
+        profile, _ = Profile.objects.get_or_create(user=form.instance)
+        if profile.role != role:
+            profile.role = role
+            profile.save(update_fields=["role"])
         return response
 
 

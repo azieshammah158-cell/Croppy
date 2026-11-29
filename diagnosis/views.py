@@ -65,13 +65,20 @@ def diagnose(request):
     if error:
         return Response({"error": error}, status=status.HTTP_400_BAD_REQUEST)
 
-    # Get optional parameters
+    # Get optional parameters (tolerate malformed client input)
     crop_planting_id = request.POST.get("crop_planting_id")
     symptoms_free_text = request.POST.get("symptoms_free_text", "")
-    symptoms_checklist = json.loads(
-        request.POST.get("symptoms_checklist", "[]")
-    )
-    severity = int(request.POST.get("severity", "3"))
+    try:
+        symptoms_checklist = json.loads(request.POST.get("symptoms_checklist") or "[]")
+    except (TypeError, ValueError):
+        symptoms_checklist = []
+    if not isinstance(symptoms_checklist, list):
+        symptoms_checklist = []
+    try:
+        severity = int(request.POST.get("severity", "3"))
+    except (TypeError, ValueError):
+        severity = 3
+    severity = max(1, min(severity, 5))
     gps_lat = request.POST.get("gps_lat")
     gps_lng = request.POST.get("gps_lng")
 

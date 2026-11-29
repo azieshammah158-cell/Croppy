@@ -11,7 +11,7 @@ urlpatterns = [
     path("farms/", include("farms.urls")),
     path("reports/", include("reports.urls")),
     path("knowledge/", include("knowledge.urls")),
-    path("dashboard/", include("dashboard.urls")),    path("accounts/", include("accounts.urls")),
+    path("accounts/", include("accounts.urls")),
     path("", include("dashboard.urls")),
 ]
 

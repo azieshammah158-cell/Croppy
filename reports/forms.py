@@ -1,18 +1,6 @@
 from django import forms
-from .models import DiseaseReport
 
-
-ReportDiseaseChecklistChoices = [
-    ("yellowing", "Yellowing leaves"),
-    ("wilting", "Wilting"),
-    ("spots", "Spots or lesions"),
-    ("mold", "Mold or fuzzy growth"),
-    ("blight", "Blight"),
-    ("rust", "Rust"),
-    ("canker", "Canker"),
-    (" deformity", "Plant deformity"),
-    ("other", "Other"),
-]
+from .models import DiseaseReport, ReportDiseaseChecklistChoices
 
 
 class DiseaseReportForm(forms.ModelForm):

@@ -57,11 +57,19 @@ class FarmCreateView(LoginRequiredMixin, CreateView):
         return reverse("farms:farm_detail", args=[self.object.pk])
 
 
-class FarmDetailView(DetailView):
+class FarmDetailView(LoginRequiredMixin, DetailView):
     """Display farm details."""
 
     model = Farm
     template_name = "farms/farm_detail.html"
+    pk_url_kwarg = "farm_pk"
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        profile = self.request.user.profile
+        if profile.role in ("agronomist", "admin"):
+            return qs
+        return qs.filter(owner=profile)
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
@@ -79,6 +87,7 @@ class FarmUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     model = Farm
     form_class = FarmForm
     template_name = "farms/farm_form.html"
+    pk_url_kwarg = "farm_pk"
 
     def test_func(self):
         farm = self.get_object()
@@ -96,6 +105,7 @@ class FarmDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     model = Farm
     template_name = "farms/farm_confirm_delete.html"
     success_url = reverse_lazy("farms:farm_list")
+    pk_url_kwarg = "farm_pk"
 
     def test_func(self):
         farm = self.get_object()
@@ -106,6 +116,7 @@ class FarmDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
 
 # ── Field Views ───────────────────────────────────────────────────────
 
+@login_required
 def field_detail(request, field_pk):
     """Display field details."""
 
@@ -142,10 +153,14 @@ class FieldCreateView(LoginRequiredMixin, CreateView):
 
     def form_valid(self, form):
         farm_pk = self.kwargs.get("farm_pk")
+        profile = self.request.user.profile
         if farm_pk:
-            form.instance.farm = get_object_or_404(Farm, pk=farm_pk)
+            farm = get_object_or_404(Farm, pk=farm_pk)
+            if profile.role not in ("agronomist", "admin") and farm.owner != profile:
+                raise Http404
+            form.instance.farm = farm
         else:
-            form.instance.farm = self.request.user.profile.farms.first()
+            form.instance.farm = profile.farms.first()
         return super().form_valid(form)
 
     def get_success_url(self):
@@ -156,6 +171,7 @@ class FieldUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     model = Field
     form_class = FieldForm
     template_name = "farms/field_form.html"
+    pk_url_kwarg = "field_pk"
 
     def test_func(self):
         field = self.get_object()
@@ -172,6 +188,7 @@ class FieldUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
 class FieldDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     model = Field
     template_name = "farms/field_confirm_delete.html"
+    pk_url_kwarg = "field_pk"
 
     def test_func(self):
         field = self.get_object()
@@ -188,6 +205,7 @@ class FieldDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
 
 # ── CropPlanting Views ────────────────────────────────────────────────
 
+@login_required
 def crop_detail(request, field_pk, crop_pk):
     """Display crop planting details."""
 
@@ -222,9 +240,11 @@ class CropCreateView(LoginRequiredMixin, CreateView):
         return ctx
 
     def form_valid(self, form):
-        farm_pk = self.kwargs.get("farm_pk")
         field_pk = self.kwargs.get("field_pk")
-        field = get_object_or_404(Field, pk=field_pk)
+        field = get_object_or_404(Field.objects.select_related("farm"), pk=field_pk)
+        profile = self.request.user.profile
+        if profile.role not in ("agronomist", "admin") and field.farm.owner != profile:
+            raise Http404
         form.instance.field = field
         return super().form_valid(form)
 
@@ -239,6 +259,7 @@ class CropUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
     model = CropPlanting
     form_class = CropPlantingForm
     template_name = "farms/crop_form.html"
+    pk_url_kwarg = "crop_pk"
 
     def test_func(self):
         crop = self.get_object()
@@ -258,6 +279,7 @@ class CropUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
 class CropDeleteView(LoginRequiredMixin, UserPassesTestMixin, DeleteView):
     model = CropPlanting
     template_name = "farms/crop_confirm_delete.html"
+    pk_url_kwarg = "crop_pk"
 
     def test_func(self):
         crop = self.get_object()

@@ -1,10 +1,12 @@
 import base64
 import os
+import re
+import uuid
 from io import BytesIO
 
 from PIL import Image
 
-from .backends import DiagnosisBackend, DummyBackend
+from .backends import DiagnosisBackend, DummyBackend, TFLiteBackend
 
 
 def get_backend() -> DiagnosisBackend:
@@ -101,21 +103,24 @@ def validate_and_process_image(
 
     # Save the processed image to a temporary path
     try:
+        uploaded_file.seek(0)
         img = Image.open(uploaded_file)
-        # Generate a safe filename
+        # Keep a sanitized version of the original name so the dummy backend's
+        # filename heuristic (and any future model metadata) still works.
         ext = img.format.lower() if img.format else "png"
-        safe_name = (
-            f"{os.path.splitext(uploaded_file.name)[0]}_{os.getpid()}." f"{ext}"
-        )
-        # Save to media directory
+        stem = os.path.splitext(os.path.basename(uploaded_file.name))[0]
+        stem = re.sub(r"[^A-Za-z0-9_-]+", "_", stem)[:50] or "image"
+        # Save to media directory with a unique name to avoid collisions
         from pathlib import Path
         from django.conf import settings as django_settings
 
         media_root = Path(django_settings.MEDIA_ROOT)
         media_root.mkdir(parents=True, exist_ok=True)
-        save_path = media_root / f"temp_diagnose.{ext}"
+        save_path = media_root / f"temp_diagnose_{stem}_{uuid.uuid4().hex[:8]}.{ext}"
         img.save(save_path, format=img.format)
 
+        # Leave the upload ready to be saved again (e.g. as a ReportImage).
+        uploaded_file.seek(0)
         return str(save_path), None
     except Exception as e:
         return None, f"Error processing image: {str(e)}"

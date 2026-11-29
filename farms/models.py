@@ -124,7 +124,7 @@ class CropPlanting(models.Model):
 
     def get_absolute_url(self):
         from django.urls import reverse
-        return reverse("farms:crop_detail", args=[self.pk])
+        return reverse("farms:crop_detail", args=[self.field_id, self.pk])
 
     @property
     def days_until_harvest(self):

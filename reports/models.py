@@ -19,7 +19,7 @@ ReportDiseaseChecklistChoices = [
     ("blight", "Blight"),
     ("rust", "Rust"),
     ("canker", "Canker"),
-    (" deformity", "Plant deformity"),
+    ("deformity", "Plant deformity"),
     ("other", "Other"),
 ]
 
