@@ -115,19 +115,61 @@ Backends are selectable via the `DIAGNOSIS_BACKEND` env var (see `diagnosis/back
 
 ### ONNX Backend (default)
 
-- Ships with a trained CNN (`diagnosis/ml/crop_disease_model.onnx`, ~15 KB) plus `labels.json`
+The shipped model is a MobileNetV2 fine-tuned on PlantVillage.
+
+- File: `diagnosis/ml/crop_disease_model.onnx` (~9.1 MB), plus `labels.json` and `metrics.json`
 - Runs on `onnxruntime` on CPU — no GPU or TensorFlow install needed
 - Classes: `healthy`, `early_blight`, `late_blight`, `rust`, `powdery_mildew`, `leaf_spot`
-- Accepts 64×64 RGB input, returns softmax probabilities and the top class
+- Input: 224×224 RGB, NCHW float32, ImageNet normalisation (mean/std)
 - Falls back to the dummy backend if the model file or `onnxruntime` is missing
 
-To retrain / re-export the model (needs `torch` + `onnxscript`, see `requirements-dev.txt`):
+**Retrain / re-export the model** (needs `torch` + `onnxruntime.quantization` — these are development-only, see `requirements-dev.txt`):
 
 ```bash
-python -m diagnosis.ml.train_export --epochs 8
+python -m diagnosis.ml.download_dataset          # downloads PlantVillage (first time only)
+python -m diagnosis.ml.train_export --epochs 8  # fine-tunes and writes diagnosis/ml/crop_disease_model.onnx
+python -m diagnosis.ml.eval_field --data-dir photos  # measure on your own field photos
 ```
 
-Replace `build_dataset` in that script with a real labelled dataset (e.g. PlantVillage) and keep `CLASSES` in the same order as the backend to ship a production-quality model.
+`download_dataset.py` fetches PlantVillage from https://huggingface.co/datasets/DScomp380/plant_village
+(parquet shards, ~860 MB) and maps its 38 crop/disease classes onto the app's six label slugs. The prepared
+folders live under `diagnosis/ml/data/plantvillage/`, which is gitignored — the dataset is never committed.
+
+**What the shipped numbers mean (and what they do not mean).**
+
+`metrics.json` reports PlantVillage accuracy: **96.95% test accuracy, 0.9709 macro F1** on a stratified
+70/15/15 hold-out (seed 1337, classes balanced to ~1500 images each). PlantVillage photographs are single leaves
+on plain backgrounds, lit in a lab; real farm photos are whole plants, uneven light, dirt, shadows, and whole
+leaves with mixed disease spots. **These accuracy figures are PlantVillage accuracy only. They do not transfer to
+field photos.** Treat the model as a first guess, not a field agronomist. If you have real photos, run
+`eval_field.py` on them to get realistic numbers (see the `eval_field.py` section above).
+
+#### Hold-out evaluation on your own photos (`eval_field.py`)
+
+`diagnosis/ml/eval_field.py` runs the packaged model against a folder of real field photos and reports the same
+metrics as the training pipeline — accuracy, macro F1, per-class precision/recall, and a confusion-matrix image.
+
+Folders are arranged per class, e.g.:
+
+```
+field_photos/
+  healthy/*.jpg
+  early_blight/*.jpg
+  late_blight/*.jpg
+  rust/*.jpg
+  powdery_mildew/*.jpg
+  leaf_spot/*.jpg
+```
+
+You can cover only the classes you have photos for; missing classes are listed as not present and do not appear in
+the report. The output is `field_metrics.json` and `field_confusion_matrix.png` in the folder you pass.
+
+```bash
+python -m diagnosis.ml.eval_field --data-dir field_photos
+python -m diagnosis.ml.eval_field --data-dir photos --model-path other.onnx --output-dir out --report-name july1
+```
+
+Compare the result with `diagnosis/ml/metrics.json` with the caveat that PlantVillage accuracy does not transfer.
 
 ### TFLite Backend
 
@@ -221,11 +263,10 @@ docker build -t croppy .
 docker run -p 8000:8000 --env-file .env croppy
 ```
 
-The image installs runtime dependencies only, collects static files, runs migrations on start, and exposes `/healthz/` as its health check.
+The image installs runtime dependencies only, collects static files, runs migrations on start, and exposes `/healthz/` as its build-time and runtime health check. See `.github/workflows/tests.yml` for the container smoke test.
 
 ### Operational notes
 
-- **Media uploads**: `MEDIA_ROOT` must be writable. Django only serves media when `DEBUG=True`, so on a real deployment point `MEDIA_URL` at object storage (S3, Cloudflare R2, etc.) or serve the directory from the reverse proxy.
-- **Diagnosis images**: temporary files are written under `MEDIA_ROOT` and deleted after each request; keep the disk writable and sized for concurrent uploads.
-- **Workers**: each Gunicorn worker loads its own ONNX session (~15 KB of weights), so memory scales gently. Increase `--workers` before raising `--threads`.
+- **Media uploads**: `MEDIA_ROOT` must be writable. Django only serves media when `DEBUG=True`, so on a real deployment point `MEDIA_URL` at object storage (S3, Cloudflare R2, etc.) or serve the directory from the reverse proxy. Uploaded report images are stored on that storage; the diagnosis service only writes a temporary copy under `MEDIA_ROOT` and deletes it after each request.
+- **Workers**: each Gunicorn worker loads its own ONNX session (~9 MB of weights, float32), so memory is dominated by the model file per worker. Increase `--workers` before raising `--threads`.
 - **Async diagnosis**: the `run_diagnosis()` call is synchronous by design; move it to Celery if volumes grow.
