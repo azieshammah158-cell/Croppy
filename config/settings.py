@@ -13,9 +13,10 @@ env = environ.Env(
     DEBUG=(bool, False),
     ALLOWED_HOSTS=lambda v: [s.strip() for s in v.split(",")],
     DATABASE_URL=(str, "sqlite:///" + str(BASE_DIR / "db.sqlite3")),
-    DIAGNOSIS_BACKEND=(str, "dummy"),
-    DIAGNOSIS_MODEL_PATH=(str, ""),
+    DIAGNOSIS_BACKEND=(str, "onnx"),
+    DIAGNOSIS_MODEL_PATH=(str, str(BASE_DIR / "diagnosis" / "ml" / "crop_disease_model.onnx")),
     SECRET_KEY=(str, "django-insecure-dev-key-do-not-use"),
+    SECURE_SSL_REDIRECT=(bool, False),
 )
 
 # Read .env file
@@ -55,6 +56,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # WhiteNoise serves collected static files directly from the WSGI app.
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -118,13 +121,28 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+
+# WhiteNoise compression/hashing at collectstatic time.
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+    },
+}
 
 # Media files
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# Uploaded files are streamed to disk above this threshold instead of memory,
+# which keeps large diagnosis images from exhausting the worker.
+FILE_UPLOAD_MAX_MEMORY_SIZE = 2 * 1024 * 1024
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/6.1/ref/settings/#default-auto-field
@@ -146,6 +164,56 @@ OUTBREAK_MAX_KM = env.int("OUTBREAK_MAX_KM", default=50)
 
 # File upload limits
 MAX_UPLOAD_SIZE = env.int("MAX_UPLOAD_SIZE", default=10 * 1024 * 1024)  # 10MB
-ALLOWED_IMAGE_TYPES = env.list("ALLOWED_IMAGE_TYPES", default=["image/jpeg", "image/png", "image/webp"])
+ALLOWED_IMAGE_TYPES = env.list(
+    "ALLOWED_IMAGE_TYPES", default=["image/jpeg", "image/png", "image/webp"]
+)
 
-# CKAN / third-party integrations would go here
+# ============================================================
+# Deployment / production hardening
+# ============================================================
+
+# Hosts trusted for unsafe requests (needed behind a proxy / custom domain).
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+
+# Render/Heroku/Railway terminate TLS and forward the original scheme.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Off by default so the app can be run with DEBUG=False locally over HTTP;
+# set SECURE_SSL_REDIRECT=True on a real HTTPS deployment.
+SECURE_SSL_REDIRECT = env("SECURE_SSL_REDIRECT")
+SESSION_COOKIE_SECURE = env.bool("SESSION_COOKIE_SECURE", default=not DEBUG)
+CSRF_COOKIE_SECURE = env.bool("CSRF_COOKIE_SECURE", default=not DEBUG)
+SECURE_HSTS_SECONDS = env.int(
+    "SECURE_HSTS_SECONDS", default=31536000 if not DEBUG else 0
+)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = not DEBUG
+SECURE_HSTS_PRELOAD = not DEBUG
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+
+# Log to stdout so platform log collectors pick requests and errors up.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {
+            "format": "{levelname} {asctime} {name} {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+        },
+    },
+    "root": {"handlers": ["console"], "level": "INFO"},
+    "loggers": {
+        "django.request": {
+            "handlers": ["console"],
+            "level": "ERROR" if DEBUG else "WARNING",
+            "propagate": False,
+        },
+        "diagnosis": {"handlers": ["console"], "level": "INFO", "propagate": False},
+    },
+}

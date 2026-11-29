@@ -6,7 +6,7 @@ from io import BytesIO
 
 from PIL import Image
 
-from .backends import DiagnosisBackend, DummyBackend, TFLiteBackend
+from .backends import DiagnosisBackend, DummyBackend, ONNXBackend, TFLiteBackend
 
 
 def get_backend() -> DiagnosisBackend:
@@ -17,16 +17,22 @@ def get_backend() -> DiagnosisBackend:
     """
     from django.conf import settings
 
-    backend_name = settings.DIAGNOSIS_BACKEND
+    backend_name = getattr(settings, "DIAGNOSIS_BACKEND", "dummy")
+    model_path = getattr(settings, "DIAGNOSIS_MODEL_PATH", None) or None
 
+    if backend_name == "onnx":
+        if not model_path:
+            model_path = str(settings.BASE_DIR / "diagnosis" / "ml" / "crop_disease_model.onnx")
+        return ONNXBackend(model_path=model_path)
     if backend_name == "tflite":
-        model_path = getattr(settings, "DIAGNOSIS_MODEL_PATH", None)
         return TFLiteBackend(model_path=model_path)
-    elif backend_name == "dummy":
+    if backend_name == "dummy":
         return DummyBackend()
-    else:
-        # Unknown backend, default to dummy
-        return DummyBackend()
+    # Unknown backend: prefer shipped ONNX model, else dummy.
+    default_onnx = settings.BASE_DIR / "diagnosis" / "ml" / "crop_disease_model.onnx"
+    if default_onnx.exists():
+        return ONNXBackend(model_path=str(default_onnx))
+    return DummyBackend()
 
 
 def run_diagnosis(image_path: str) -> dict:
@@ -136,13 +142,13 @@ def detect_mime_type(header: bytes) -> str:
         MIME type string (e.g., 'image/jpeg', 'image/png').
     """
     # JPEG: starts with 0xFFD8FF
-    if header[:2] == b"\xff\xd8\xff":
+    if header[:2] == b"\xff\xd8":
         return "image/jpeg"
-    # PNG: starts with 0x89PNG
-    if header[:4] == b"\x89PNG\r\n\x1a\n":
+    # PNG: starts with the 8-byte PNG signature
+    if header[:8] == b"\x89PNG\r\n\x1a\n":
         return "image/png"
     # WebP: starts with RIFF then WEBP
-    if header[8:12] == b"WEBP":
+    if header[:4] == b"RIFF" and header[8:12] == b"WEBP":
         return "image/webp"
-    # Default to jpeg if we can't determine
-    return "image/jpeg"
+    # Unknown binary content is rejected rather than assumed to be an image.
+    return "application/octet-stream"

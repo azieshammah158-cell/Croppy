@@ -198,3 +198,93 @@ class TFLiteBackend(DiagnosisBackend):
             from .backends import DummyBackend
             dummy = DummyBackend()
             return dummy.predict(image_path)
+
+
+class ONNXBackend(DiagnosisBackend):
+    """ONNX Runtime backend for crop disease inference.
+
+    Loads a lightweight CNN exported to ONNX and runs it with onnxruntime.
+    Falls back to DummyBackend if the model or onnxruntime is unavailable.
+    """
+
+    DEFAULT_LABELS = [
+        "healthy",
+        "early_blight",
+        "late_blight",
+        "rust",
+        "powdery_mildew",
+        "leaf_spot",
+    ]
+
+    def __init__(self, model_path: Optional[str] = None, labels: Optional[list] = None):
+        self.model_path = model_path
+        self.labels = labels or list(self.DEFAULT_LABELS)
+        self.session = None
+        self.input_name = None
+        self._loaded = False
+
+        if model_path and os.path.exists(model_path):
+            self._load_labels(model_path)
+            self._load_model(model_path)
+
+    def _load_labels(self, model_path: str):
+        labels_path = os.path.join(os.path.dirname(model_path), "labels.json")
+        if os.path.exists(labels_path):
+            try:
+                import json
+
+                with open(labels_path, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, list) and loaded:
+                    self.labels = loaded
+            except Exception:
+                pass
+
+    def _load_model(self, model_path: str):
+        try:
+            import onnxruntime as ort
+
+            self.session = ort.InferenceSession(
+                model_path, providers=["CPUExecutionProvider"]
+            )
+            self.input_name = self.session.get_inputs()[0].name
+            self._loaded = True
+        except Exception:
+            self._loaded = False
+
+    def _preprocess(self, image_path: str) -> np.ndarray:
+        img = Image.open(image_path).convert("RGB").resize((64, 64))
+        arr = np.asarray(img, dtype=np.float32) / 255.0
+        # HWC -> CHW, add batch dim
+        arr = np.transpose(arr, (2, 0, 1))[np.newaxis, ...]
+        return arr
+
+    def predict(self, image_path: str) -> Dict[str, Any]:
+        if not self._loaded or self.session is None:
+            return DummyBackend().predict(image_path)
+
+        try:
+            input_data = self._preprocess(image_path)
+            outputs = self.session.run(None, {self.input_name: input_data})
+            logits = np.asarray(outputs[0][0], dtype=np.float32)
+            exp_scores = np.exp(logits - np.max(logits))
+            probs = exp_scores / np.sum(exp_scores)
+
+            top_idx = int(np.argmax(probs))
+            confidence = float(probs[top_idx])
+            disease_slug = self.labels[top_idx] if top_idx < len(self.labels) else "healthy"
+
+            return {
+                "disease_slug": disease_slug,
+                "confidence": round(confidence, 4),
+                "raw": {
+                    "model": "ONNXBackend",
+                    "model_path": self.model_path,
+                    "top_probabilities": {
+                        label: round(float(p), 4)
+                        for label, p in zip(self.labels, probs.tolist())
+                    },
+                },
+            }
+        except Exception:
+            return DummyBackend().predict(image_path)

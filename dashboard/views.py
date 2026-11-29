@@ -1,11 +1,34 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import connection
 from django.db.models import Count
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
+from django.views.decorators.http import require_GET
 
 from dashboard.models import OutbreakAlert
 from reports.models import DiseaseReport
 from reports.views import report_csv_export  # re-exported for dashboard URLs
+
+logger = logging.getLogger(__name__)
+
+
+@require_GET
+def healthz(request):
+    """Health probe for deployment platforms: checks the app and database."""
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except Exception:
+        logger.exception("Health check failed: database unreachable")
+        return JsonResponse(
+            {"status": "error", "database": "unavailable"}, status=503
+        )
+
+    return JsonResponse({"status": "ok", "database": "ok"})
 
 
 def _visible_reports(profile):
