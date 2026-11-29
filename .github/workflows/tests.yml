@@ -40,3 +40,49 @@ jobs:
 
       - name: Run test suite
         run: python -m pytest -q
+
+  container:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t croppy:ci .
+
+      - name: The diagnosis model ships inside the image
+        # The ONNX graph is a single self-contained file: if a .onnx.data
+        # side-car ever appears again it means external weights were exported
+        # and the app would load a truncated graph.
+        run: |
+          docker run --rm croppy:ci sh -c '
+            test -s diagnosis/ml/crop_disease_model.onnx &&
+            test -f diagnosis/ml/labels.json &&
+            test ! -e diagnosis/ml/crop_disease_model.onnx.data &&
+            ls -l diagnosis/ml/'
+
+      - name: Start the container
+        run: |
+          docker run -d --name croppy-smoke \
+            -e SECRET_KEY=ci-only-secret-key-with-plenty-of-characters-1234567890 \
+            -e DEBUG=False \
+            -e ALLOWED_HOSTS=127.0.0.1,localhost \
+            -e DIAGNOSIS_BACKEND=onnx \
+            -p 8000:8000 \
+            croppy:ci
+
+      - name: Smoke test /healthz/ from outside the container
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/healthz/; then
+              echo "healthz ok after ${attempt} attempt(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "healthz never became healthy"
+          exit 1
+
+      - name: Container logs
+        if: failure()
+        run: docker logs croppy-smoke 2>&1 || true
