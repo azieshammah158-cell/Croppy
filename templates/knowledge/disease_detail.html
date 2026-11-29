@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ disease.name }} &middot; CropSense{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb mb-1">
+    <li class="breadcrumb-item"><a href="{% url 'knowledge:disease_list' %}">Knowledge base</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ disease.name }}</li>
+  </ol>
+</nav>
+
+<h1 class="h3 mb-0">{{ disease.name }}</h1>
+{% if disease.scientific_name %}<p class="fst-italic text-body-secondary">{{ disease.scientific_name }}</p>{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <h2 class="h6 text-uppercase text-body-secondary">Description</h2>
+        <p>{{ disease.description|default:"No description yet." }}</p>
+        <h2 class="h6 text-uppercase text-body-secondary">Causes &amp; risk factors</h2>
+        <p>{{ disease.causes }}</p>
+        <h2 class="h6 text-uppercase text-body-secondary">Prevention</h2>
+        <p>{{ disease.prevention }}</p>
+        <h2 class="h6 text-uppercase text-body-secondary">Treatment</h2>
+        <p class="mb-0">{{ disease.treatment }}</p>
+      </div>
+    </div>
+
+    {% if images %}
+      <div class="card shadow-sm">
+        <div class="card-header bg-white fw-semibold">Sample images</div>
+        <div class="card-body d-flex flex-wrap gap-3">
+          {% for image in images %}
+            <figure class="figure mb-0">
+              <img src="{{ image.image.url }}" class="rounded" style="width: 140px; height: 140px; object-fit: cover;" alt="{{ image.caption|default:disease.name }}">
+              {% if image.caption %}<figcaption class="figure-caption text-center">{{ image.caption }}</figcaption>{% endif %}
+            </figure>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h2 class="h6">Report this disease</h2>
+        <p class="small text-body-secondary">Observed these symptoms on your crops? Submit a report with photos
+          for an automated diagnosis.</p>
+        <a class="btn btn-success w-100" href="{% url 'reports:report_create' %}">New report</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

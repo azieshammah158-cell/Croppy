@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Diagnosis result &middot; CropSense{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-7">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">Diagnosis result</h1>
+        <p class="mb-1"><strong>Prediction:</strong> {{ disease_slug }}</p>
+        <p><strong>Confidence:</strong> {{ confidence|floatformat:2 }}</p>
+        <h2 class="h6">Recommended treatment</h2>
+        <p>{{ recommended_treatment }}</p>
+        <a class="btn btn-success" href="{% url 'reports:report_create' %}">Create a report</a>
+        <a class="btn btn-link" href="{% url 'dashboard:index' %}">Back to dashboard</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

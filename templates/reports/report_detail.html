@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Report #{{ report.pk }} &middot; CropSense{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h1 class="h3 mb-1">Report #{{ report.pk }}</h1>
+    <p class="text-body-secondary mb-0">
+      Observed {{ report.date_observed|date:"j M Y H:i" }} by
+      {% if report.is_anonymous %}Anonymous{% else %}{{ report.reporter.user.username }}{% endif %}
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-success" href="{% url 'reports:report_diagnose' report.pk %}">
+      <i class="bi bi-activity"></i> Diagnose
+    </a>
+    <a class="btn btn-outline-secondary" href="{% url 'reports:report_edit' report.pk %}">Edit</a>
+    <a class="btn btn-outline-danger" href="{% url 'reports:report_delete' report.pk %}">Delete</a>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card shadow-sm mb-3">
+      <div class="card-header bg-white fw-semibold">Symptoms</div>
+      <div class="card-body">
+        <p class="mb-2">{{ report.symptoms_free_text }}</p>
+        <div class="d-flex flex-wrap gap-2">
+          {% for item in report.symptoms_checklist %}
+            <span class="badge text-bg-light border">{{ item }}</span>
+          {% empty %}
+            <span class="text-body-secondary small">No checklist items selected.</span>
+          {% endfor %}
+        </div>
+        <hr>
+        <dl class="row mb-0">
+          <dt class="col-sm-4">Severity</dt><dd class="col-sm-8">{{ report.get_severity_display }}</dd>
+          <dt class="col-sm-4">Crop</dt>
+          <dd class="col-sm-8">
+            {% if report.crop_planting %}
+              <a href="{% url 'farms:crop_detail' report.crop_planting.field_id report.crop_planting.pk %}">
+                {{ report.crop_planting.crop_type }} {{ report.crop_planting.variety }}
+              </a>
+            {% else %}&mdash;{% endif %}
+          </dd>
+          <dt class="col-sm-4">GPS</dt>
+          <dd class="col-sm-8">
+            {% if report.gps_lat and report.gps_lng %}{{ report.gps_lat }}, {{ report.gps_lng }}{% else %}&mdash;{% endif %}
+          </dd>
+        </dl>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Photos</div>
+      <div class="card-body d-flex flex-wrap gap-3">
+        {% for image in images %}
+          <figure class="figure mb-0">
+            <a href="{{ image.image.url }}" target="_blank" rel="noopener">
+              <img src="{{ image.image.url }}" class="rounded" style="width: 140px; height: 140px; object-fit: cover;" alt="{{ image.caption|default:'Report photo' }}">
+            </a>
+            {% if image.caption %}<figcaption class="figure-caption text-center">{{ image.caption }}</figcaption>{% endif %}
+          </figure>
+        {% empty %}
+          <span class="text-body-secondary">No photos attached.</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-header bg-white fw-semibold">Diagnosis</div>
+      <div class="card-body">
+        {% if diagnosis %}
+          <h2 class="h5 mb-1">{{ diagnosis.predicted_disease }}</h2>
+          <p class="text-body-secondary small mb-3">
+            Confidence {{ diagnosis.confidence|floatformat:2 }} &middot;
+            <span class="badge text-bg-info text-capitalize">{{ diagnosis.get_status_display }}</span>
+          </p>
+          <h3 class="h6">Recommended treatment</h3>
+          <p>{{ diagnosis.recommended_treatment }}</p>
+          {% if diagnosis.reviewed_by %}
+            <p class="small text-body-secondary mb-0">
+              Reviewed by {{ diagnosis.reviewed_by.user.username }} on
+              {{ diagnosis.reviewed_at|date:"j M Y H:i" }}
+            </p>
+          {% endif %}
+        {% else %}
+          <p class="text-body-secondary mb-2">This report has not been diagnosed yet.</p>
+          <a class="btn btn-sm btn-success" href="{% url 'reports:report_diagnose' report.pk %}">Run diagnosis</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

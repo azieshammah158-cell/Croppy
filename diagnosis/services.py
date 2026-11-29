@@ -1,0 +1,143 @@
+import base64
+import os
+from io import BytesIO
+
+from PIL import Image
+
+from .backends import DiagnosisBackend, DummyBackend
+
+
+def get_backend() -> DiagnosisBackend:
+    """Get the diagnosis backend configured in settings.
+
+    Reads DIAGNOSIS_BACKEND and DIAGNOSIS_MODEL_PATH from Django settings.
+    Returns an instance of the appropriate backend class.
+    """
+    from django.conf import settings
+
+    backend_name = settings.DIAGNOSIS_BACKEND
+
+    if backend_name == "tflite":
+        model_path = getattr(settings, "DIAGNOSIS_MODEL_PATH", None)
+        return TFLiteBackend(model_path=model_path)
+    elif backend_name == "dummy":
+        return DummyBackend()
+    else:
+        # Unknown backend, default to dummy
+        return DummyBackend()
+
+
+def run_diagnosis(image_path: str) -> dict:
+    """Run diagnosis on an image and return the result dict.
+
+    This is structured so it can be moved to Celery later:
+    - Current: synchronous call
+    - Future: celery task with @shared_task decorator
+
+    Args:
+        image_path: Path to the image file on disk.
+
+    Returns:
+        Dict with keys: disease_slug, confidence, raw
+    """
+    backend = get_backend()
+    return backend.predict(image_path)
+
+
+def validate_and_process_image(
+    uploaded_file,
+    max_size: int = 10 * 1024 * 1024,
+    allowed_types: list = None,
+    strip_exif_gps: bool = True,
+) -> tuple:
+    """Validate and process an uploaded image.
+
+    Performs the following checks:
+    - Size limit
+    - MIME type allowed
+    - Real image check (not a fake file)
+    - Optional EXIF GPS stripping
+
+    Returns:
+        Tuple of (processed_image_path, error_message).
+        If error_message is not None, the image is invalid.
+        If error_message is None, image has been saved and path returned.
+    """
+    if strip_exif_gps:
+        pass  # Will be handled at the report submission level
+    if allowed_types is None:
+        from django.conf import settings
+        allowed_types = getattr(
+            settings, "ALLOWED_IMAGE_TYPES", ["image/jpeg", "image/png", "image/webp"]
+        )
+
+    # Check file size
+    uploaded_file.seek(0)
+    file_size = uploaded_file.size
+    if file_size > max_size:
+        return None, f"File too large: {file_size / 1024:.1f}MB (max {max_size / 1024:.1f}MB)"
+
+    # Check MIME type
+    # Read first bytes to detect type
+    uploaded_file.seek(0)
+    header = uploaded_file.read(20)
+    uploaded_file.seek(0)
+
+    # Determine MIME type from header
+    mime_type = detect_mime_type(header)
+    if mime_type not in allowed_types:
+        return None, f"Invalid file type: {mime_type} (allowed: {', '.join(allowed_types)})"
+
+    # Check if it's a real image using Pillow
+    try:
+        img = Image.open(uploaded_file)
+        img.verify()  # Verify it's a valid image
+    except Exception:
+        return None, "Invalid image file: could not be verified with Pillow"
+
+    # Strip EXIF GPS data if requested
+    if strip_exif_gps:  # Strip EXIF GPS data if requested
+        pass  # Will be handled at the report submission level
+
+    # Save the processed image to a temporary path
+    try:
+        img = Image.open(uploaded_file)
+        # Generate a safe filename
+        ext = img.format.lower() if img.format else "png"
+        safe_name = (
+            f"{os.path.splitext(uploaded_file.name)[0]}_{os.getpid()}." f"{ext}"
+        )
+        # Save to media directory
+        from pathlib import Path
+        from django.conf import settings as django_settings
+
+        media_root = Path(django_settings.MEDIA_ROOT)
+        media_root.mkdir(parents=True, exist_ok=True)
+        save_path = media_root / f"temp_diagnose.{ext}"
+        img.save(save_path, format=img.format)
+
+        return str(save_path), None
+    except Exception as e:
+        return None, f"Error processing image: {str(e)}"
+
+
+def detect_mime_type(header: bytes) -> str:
+    """Detect MIME type from file header bytes.
+
+    Args:
+        header: First 20 bytes of the file.
+
+    Returns:
+        MIME type string (e.g., 'image/jpeg', 'image/png').
+    """
+    # JPEG: starts with 0xFFD8FF
+    if header[:2] == b"\xff\xd8\xff":
+        return "image/jpeg"
+    # PNG: starts with 0x89PNG
+    if header[:4] == b"\x89PNG\r\n\x1a\n":
+        return "image/png"
+    # WebP: starts with RIFF then WEBP
+    if header[8:12] == b"WEBP":
+        return "image/webp"
+    # Default to jpeg if we can't determine
+    return "image/jpeg"

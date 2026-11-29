@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+{% block title %}Dashboard &middot; CropSense{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h3 mb-0">Dashboard</h1>
+    <p class="text-body-secondary mb-0">
+      Signed in as {{ user.username }}
+      <span class="badge text-bg-secondary text-capitalize">{{ user.profile.role }}</span>
+    </p>
+  </div>
+  <a class="btn btn-success" href="{% url 'reports:report_create' %}">
+    <i class="bi bi-plus-lg"></i> New report
+  </a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card card-stat shadow-sm h-100">
+      <div class="card-body">
+        <p class="text-body-secondary text-uppercase small mb-1">Reports</p>
+        <p class="display-6 mb-0">{{ total_reports }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-stat shadow-sm h-100">
+      <div class="card-body">
+        <p class="text-body-secondary text-uppercase small mb-1">Diseases detected</p>
+        <p class="display-6 mb-0">{{ disease_labels|length }}</p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-stat shadow-sm h-100">
+      <div class="card-body">
+        <p class="text-body-secondary text-uppercase small mb-1">Active outbreak alerts</p>
+        <p class="display-6 mb-0">{{ alerts|length }}</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Reports by disease</div>
+      <div class="card-body">
+        <div class="chart-box">
+          <canvas id="disease-chart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Reports by severity</div>
+      <div class="card-body">
+        <div class="chart-box">
+          <canvas id="severity-chart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Report locations</div>
+      <div class="card-body p-2">
+        <div id="report-map"></div>
+        {% if not map_points %}
+          <p class="text-body-secondary small text-center py-2 mb-0">
+            No reports with GPS coordinates yet.
+          </p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white fw-semibold">Latest reports</div>
+      <ul class="list-group list-group-flush">
+        {% for report in reports %}
+          <li class="list-group-item">
+            <div class="d-flex justify-content-between">
+              <a class="text-decoration-none" href="{% url 'reports:report_detail' report.pk %}">
+                {{ report.predicted_disease|default:"Undiagnosed" }}
+              </a>
+              <span class="text-body-secondary small">{{ report.date_observed|date:"j M" }}</span>
+            </div>
+            <div class="small text-body-secondary">
+              {{ report.crop_planting.crop_type|default:"Unlinked crop" }}
+              &middot; {{ report.get_severity_display }}
+            </div>
+          </li>
+        {% empty %}
+          <li class="list-group-item text-body-secondary">No reports yet.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+{{ disease_labels|json_script:"disease-labels" }}
+{{ disease_counts|json_script:"disease-counts" }}
+{{ severity_labels|json_script:"severity-labels" }}
+{{ severity_counts|json_script:"severity-counts" }}
+{{ map_points|json_script:"map-points" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  (function () {
+    var read = function (id) { return JSON.parse(document.getElementById(id).textContent); };
+
+    var diseaseLabels = read('disease-labels');
+    var diseaseCounts = read('disease-counts');
+    new Chart(document.getElementById('disease-chart'), {
+      type: 'doughnut',
+      data: {
+        labels: diseaseLabels.length ? diseaseLabels : ['No data'],
+        datasets: [{
+          data: diseaseCounts.length ? diseaseCounts : [1],
+          backgroundColor: ['#198754', '#0d6efd', '#ffc107', '#dc3545', '#6f42c1', '#20c997', '#fd7e14'],
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+
+    new Chart(document.getElementById('severity-chart'), {
+      type: 'bar',
+      data: {
+        labels: read('severity-labels'),
+        datasets: [{
+          label: 'Reports',
+          data: read('severity-counts'),
+          backgroundColor: '#198754',
+          borderRadius: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+      }
+    });
+
+    var points = read('map-points');
+    var map = L.map('report-map').setView([20, 0], 2);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    if (points.length) {
+      var bounds = [];
+      points.forEach(function (point) {
+        L.marker([point.lat, point.lng])
+          .addTo(map)
+          .bindPopup('<strong>' + point.label + '</strong><br>' + point.date);
+        bounds.push([point.lat, point.lng]);
+      });
+      map.fitBounds(bounds, { padding: [30, 30], maxZoom: 10 });
+    }
+  })();
+</script>
+{% endblock %}

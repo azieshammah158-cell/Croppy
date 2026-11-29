@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{% if object %}Edit report{% else %}New disease report{% endif %} &middot; CropSense{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h1 class="h4 mb-3">{% if object %}Edit report{% else %}New disease report{% endif %}</h1>
+        <form method="post" enctype="multipart/form-data" novalidate>
+          {% csrf_token %}
+          {% include "includes/form_fields.html" %}
+
+          {% if not object %}
+            <div class="mb-3">
+              <label class="form-label" for="images">Photos</label>
+              <input class="form-control" type="file" id="images" name="images" accept="image/jpeg,image/png,image/webp" multiple>
+              <div class="form-text">JPEG, PNG or WebP, up to 10 MB each. The first photo is diagnosed automatically.</div>
+            </div>
+          {% endif %}
+
+          <button type="submit" class="btn btn-success">Submit report</button>
+          <a class="btn btn-link" href="{% if object %}{% url 'reports:report_detail' object.pk %}{% else %}{% url 'reports:report_list' %}{% endif %}">Cancel</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

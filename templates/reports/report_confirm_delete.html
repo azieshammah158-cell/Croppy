@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Delete report &middot; CropSense{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card border-danger shadow-sm">
+      <div class="card-body">
+        <h1 class="h4 text-danger">Delete report</h1>
+        <p>Delete report <strong>#{{ object.pk }}</strong> and its diagnosis and photos?</p>
+        <form method="post">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger">Delete permanently</button>
+          <a class="btn btn-link" href="{% url 'reports:report_detail' object.pk %}">Cancel</a>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
