@@ -44,12 +44,17 @@ class UserFactory(factory.django.DjangoModelFactory):
 
     class Meta:
         model = User
+        # Post-generation declarations (profile) never change persisted
+        # columns, so the extra save after them is pointless and factory_boy
+        # 3.3+ warns about it. The password is hashed at creation time by
+        # factory.django.Password, so nothing depends on that re-save.
+        skip_postgeneration_save = True
 
     username = factory.Sequence(lambda n: f"user{n}")
     email = factory.Sequence(lambda n: f"user{n}@example.com")
     first_name = factory.Faker("first_name")
     last_name = factory.Faker("last_name")
-    password = factory.PostGenerationMethodCall("set_password", "testpassword")
+    password = factory.django.Password("testpassword")
 
     @factory.post_generation
     def profile(self, create, extracted, **kwargs):
