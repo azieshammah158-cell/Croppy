@@ -136,8 +136,13 @@ STORAGES = {
 }
 
 # Media files
-MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+# Uploaded images must survive container restarts and redeploys: point
+# MEDIA_ROOT at a mounted volume (Render disk, Fly volume, Railway volume) or
+# at a shared directory in production. Relative paths resolve against BASE_DIR.
+MEDIA_URL = env("MEDIA_URL", default="/media/")
+MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
+if not MEDIA_ROOT.is_absolute():
+    MEDIA_ROOT = BASE_DIR / MEDIA_ROOT
 
 # Uploaded files are streamed to disk above this threshold instead of memory,
 # which keeps large diagnosis images from exhausting the worker.
