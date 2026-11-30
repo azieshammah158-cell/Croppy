@@ -29,8 +29,10 @@ USER appuser
 
 EXPOSE 8000
 
+# PaaS platforms (Railway, Render, Fly) pick the port through $PORT; 8000 is
+# only the fallback when nothing is set (local docker run, CI smoke test).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:8000/healthz/ || exit 1
+    CMD curl -fsS "http://127.0.0.1:${PORT:-8000}/healthz/" || exit 1
 
 # Migrations run at container start so a fresh database is always usable.
-CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --log-file -"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers 3 --log-file -"]

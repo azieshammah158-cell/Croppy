@@ -277,8 +277,12 @@ an S3-compatible bucket (see below). Pick one:
 **Railway**
 
 1. New Project → Deploy from repo; add a PostgreSQL plugin (it injects `DATABASE_URL`).
-2. Deploy command: `python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT`.
-3. Attach a volume mounted at `/data` and set `MEDIA_ROOT=/data/media`.
+2. The image reads Railway's `PORT` (falling back to 8000), and `railway.json`
+   points the health check at `/healthz/`, so deploys only go live when the app
+   and database answer. Push with `railway up`, or connect the GitHub repo.
+3. Persistent uploads: attach a volume mounted at `/data` and set
+   `MEDIA_ROOT=/data/media` (the container runs as a non-root user, so check the
+   mount's permissions), or skip the disk and configure object storage below.
 4. Generate a public domain, then set `ALLOWED_HOSTS` / `CSRF_TRUSTED_ORIGINS` to it.
 
 **Fly.io**

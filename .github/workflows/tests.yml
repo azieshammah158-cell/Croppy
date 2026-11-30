@@ -83,6 +83,29 @@ jobs:
           echo "healthz never became healthy"
           exit 1
 
+      - name: The image listens on $PORT when the platform sets one
+        # Railway/Render inject PORT; the container must not hardcode 8000.
+        run: |
+          docker run -d --name croppy-port \
+            -e SECRET_KEY=ci-only-secret-key-with-plenty-of-characters-1234567890 \
+            -e DEBUG=False \
+            -e ALLOWED_HOSTS=127.0.0.1,localhost \
+            -e DIAGNOSIS_BACKEND=onnx \
+            -e PORT=9001 \
+            -p 9001:9001 \
+            croppy:ci
+
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:9001/healthz/; then
+              echo "PORT=9001 honoured after ${attempt} attempt(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "container never answered on PORT=9001"
+          docker logs croppy-port 2>&1 || true
+          exit 1
+
       - name: Container logs
         if: failure()
         run: docker logs croppy-smoke 2>&1 || true
