@@ -52,6 +52,13 @@
             </li>
           {% endif %}
         </ul>
+        <ul class="navbar-nav me-2">
+          <li class="nav-item">
+            <button class="btn btn-link nav-link" id="themeToggle" type="button" aria-label="Toggle dark mode">
+              <i class="bi bi-moon-stars" id="themeIcon"></i>
+            </button>
+          </li>
+        </ul>
         <ul class="navbar-nav">
           <li class="nav-item dropdown">
             <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -94,6 +101,30 @@
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  (function () {
+    var root = document.documentElement;
+    var saved = localStorage.getItem('cs-theme');
+    var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    var theme = saved || (prefersDark ? 'dark' : 'light');
+    root.setAttribute('data-bs-theme', theme);
+    function updateIcon() {
+      var icon = document.getElementById('themeIcon');
+      if (!icon) return;
+      icon.className = theme === 'dark' ? 'bi bi-sun' : 'bi bi-moon-stars';
+    }
+    updateIcon();
+    var btn = document.getElementById('themeToggle');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        theme = theme === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-bs-theme', theme);
+        localStorage.setItem('cs-theme', theme);
+        updateIcon();
+      });
+    }
+  })();
+</script>
 <script>
   // Give plain Django form widgets Bootstrap styling without per-widget config.
   document.querySelectorAll('main form input, main form select, main form textarea').forEach(function (el) {
