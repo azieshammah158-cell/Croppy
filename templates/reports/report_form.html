@@ -4,9 +4,31 @@
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-lg-8">
+    <nav aria-label="breadcrumb" class="mb-2">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'reports:report_list' %}">Reports</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{% if object %}Edit{% else %}New{% endif %}</li>
+      </ol>
+    </nav>
     <div class="card shadow-sm">
       <div class="card-body p-4">
-        <h1 class="h4 mb-3">{% if object %}Edit report{% else %}New disease report{% endif %}</h1>
+        <h1 class="h3 mb-1">{% if object %}Edit report{% else %}New disease report{% endif %}</h1>
+        <p class="text-body-secondary mb-3">
+          {% if object %}Update the observation details.{% else %}Describe the observation. The first photo is diagnosed automatically.{% endif %}
+        </p>
+
+        {% if not object %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small text-body-secondary mb-1">
+              <span>Step 1 of 2: details</span>
+              <span>Step 2: photos</span>
+            </div>
+            <div class="progress" role="progressbar" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar" style="width: 50%"></div>
+            </div>
+          </div>
+        {% endif %}
+
         <form method="post" enctype="multipart/form-data" novalidate>
           {% csrf_token %}
           {% include "includes/form_fields.html" %}
@@ -19,8 +41,12 @@
             </div>
           {% endif %}
 
-          <button type="submit" class="btn btn-success">Submit report</button>
-          <a class="btn btn-link" href="{% if object %}{% url 'reports:report_detail' object.pk %}{% else %}{% url 'reports:report_list' %}{% endif %}">Cancel</a>
+          <div class="d-flex flex-wrap gap-2 mt-4">
+            <button type="submit" class="btn btn-success btn-cta">
+              <i class="bi bi-check-lg me-1"></i>Submit report
+            </button>
+            <a class="btn btn-outline-secondary" href="{% if object %}{% url 'reports:report_detail' object.pk %}{% else %}{% url 'reports:report_list' %}{% endif %}">Cancel</a>
+          </div>
         </form>
       </div>
     </div>

@@ -11,8 +11,10 @@
         <form method="post" novalidate>
           {% csrf_token %}
           {% include "includes/form_fields.html" %}
-          <button type="submit" class="btn btn-success">Save field</button>
-          <a class="btn btn-link" href="{% if object %}{% url 'farms:field_detail' object.pk %}{% elif farm %}{{ farm.get_absolute_url }}{% else %}{% url 'farms:farm_list' %}{% endif %}">Cancel</a>
+          <div class="d-flex flex-wrap gap-2 mt-4">
+            <button type="submit" class="btn btn-success btn-cta">Save field</button>
+            <a class="btn btn-outline-secondary" href="{% if object %}{% url 'farms:field_detail' object.pk %}{% elif farm %}{{ farm.get_absolute_url }}{% else %}{% url 'farms:farm_list' %}{% endif %}">Cancel</a>
+          </div>
         </form>
       </div>
     </div>

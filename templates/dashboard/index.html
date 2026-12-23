@@ -7,104 +7,140 @@
 {% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<nav aria-label="breadcrumb" class="mb-3">
+  <ol class="breadcrumb mb-0">
+    <li class="breadcrumb-item active" aria-current="page">Dashboard</li>
+  </ol>
+</nav>
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-4">
   <div>
-    <h1 class="h3 mb-0">Dashboard</h1>
+    <h1 class="h2 mb-1">Dashboard</h1>
     <p class="text-body-secondary mb-0">
-      Signed in as {{ user.username }}
-      <span class="badge text-bg-secondary text-capitalize">{{ user.profile.role }}</span>
+      Welcome back, <strong>{{ user.username }}</strong>
+      <span class="badge text-bg-success text-capitalize ms-1">{{ user.profile.role }}</span>
     </p>
   </div>
-  <a class="btn btn-success" href="{% url 'reports:report_create' %}">
-    <i class="bi bi-plus-lg"></i> New report
+  <a class="btn btn-success btn-cta" href="{% url 'reports:report_create' %}">
+    <i class="bi bi-plus-lg me-1"></i> New report
   </a>
 </div>
 
+<!-- KPI row (Miller: 3 chunks) -->
 <div class="row g-3 mb-4">
   <div class="col-md-4">
-    <div class="card card-stat shadow-sm h-100">
-      <div class="card-body">
-        <p class="text-body-secondary text-uppercase small mb-1">Reports</p>
-        <p class="display-6 mb-0">{{ total_reports }}</p>
+    <div class="card card-stat h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <span class="stat-icon bg-success-subtle text-success"><i class="bi bi-clipboard2-pulse"></i></span>
+        <div>
+          <p class="text-body-secondary text-uppercase small mb-0">Reports</p>
+          <p class="display-6 mb-0">{{ total_reports }}</p>
+        </div>
       </div>
     </div>
   </div>
   <div class="col-md-4">
-    <div class="card card-stat shadow-sm h-100">
-      <div class="card-body">
-        <p class="text-body-secondary text-uppercase small mb-1">Diseases detected</p>
-        <p class="display-6 mb-0">{{ disease_labels|length }}</p>
+    <div class="card card-stat h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <span class="stat-icon bg-info-subtle text-info"><i class="bi bi-bug"></i></span>
+        <div>
+          <p class="text-body-secondary text-uppercase small mb-0">Diseases detected</p>
+          <p class="display-6 mb-0">{{ disease_labels|length }}</p>
+        </div>
       </div>
     </div>
   </div>
   <div class="col-md-4">
-    <div class="card card-stat shadow-sm h-100">
-      <div class="card-body">
-        <p class="text-body-secondary text-uppercase small mb-1">Active outbreak alerts</p>
-        <p class="display-6 mb-0">{{ alerts|length }}</p>
+    <div class="card card-stat h-100">
+      <div class="card-body d-flex align-items-center gap-3">
+        <span class="stat-icon bg-danger-subtle text-danger"><i class="bi bi-exclamation-triangle"></i></span>
+        <div>
+          <p class="text-body-secondary text-uppercase small mb-0">Active outbreak alerts</p>
+          <p class="display-6 mb-0">{{ alerts|length }}</p>
+        </div>
       </div>
     </div>
   </div>
 </div>
 
+<!-- Charts row -->
 <div class="row g-3 mb-4">
   <div class="col-lg-5">
     <div class="card shadow-sm h-100">
-      <div class="card-header bg-white fw-semibold">Reports by disease</div>
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span>Reports by disease</span>
+        <i class="bi bi-pie-chart text-body-secondary"></i>
+      </div>
       <div class="card-body">
         <div class="chart-box">
-          <canvas id="disease-chart"></canvas>
+          <canvas id="disease-chart" aria-label="Reports by disease"></canvas>
         </div>
       </div>
     </div>
   </div>
   <div class="col-lg-7">
     <div class="card shadow-sm h-100">
-      <div class="card-header bg-white fw-semibold">Reports by severity</div>
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span>Reports by severity</span>
+        <i class="bi bi-bar-chart text-body-secondary"></i>
+      </div>
       <div class="card-body">
         <div class="chart-box">
-          <canvas id="severity-chart"></canvas>
+          <canvas id="severity-chart" aria-label="Reports by severity"></canvas>
         </div>
       </div>
     </div>
   </div>
 </div>
 
+<!-- Map + latest reports -->
 <div class="row g-3">
   <div class="col-lg-8">
     <div class="card shadow-sm h-100">
-      <div class="card-header bg-white fw-semibold">Report locations</div>
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span>Report locations</span>
+        <i class="bi bi-map text-body-secondary"></i>
+      </div>
       <div class="card-body p-2">
         <div id="report-map"></div>
         {% if not map_points %}
-          <p class="text-body-secondary small text-center py-2 mb-0">
-            No reports with GPS coordinates yet.
-          </p>
+          <div class="empty-state py-2">
+            <p class="mb-0 small">No reports with GPS coordinates yet.</p>
+          </div>
         {% endif %}
       </div>
     </div>
   </div>
   <div class="col-lg-4">
     <div class="card shadow-sm h-100">
-      <div class="card-header bg-white fw-semibold">Latest reports</div>
-      <ul class="list-group list-group-flush">
-        {% for report in reports %}
-          <li class="list-group-item">
-            <div class="d-flex justify-content-between">
-              <a class="text-decoration-none" href="{% url 'reports:report_detail' report.pk %}">
-                {{ report.predicted_disease|default:"Undiagnosed" }}
-              </a>
-              <span class="text-body-secondary small">{{ report.date_observed|date:"j M" }}</span>
-            </div>
-            <div class="small text-body-secondary">
-              {{ report.crop_planting.crop_type|default:"Unlinked crop" }}
-              &middot; {{ report.get_severity_display }}
-            </div>
-          </li>
-        {% empty %}
-          <li class="list-group-item text-body-secondary">No reports yet.</li>
-        {% endfor %}
-      </ul>
+      <div class="card-header d-flex align-items-center justify-content-between">
+        <span>Latest reports</span>
+        <a class="btn btn-sm btn-link p-0" href="{% url 'reports:report_list' %}">View all</a>
+      </div>
+      {% if reports %}
+        <ul class="list-group list-group-flush">
+          {% for report in reports %}
+            <li class="list-group-item">
+              <div class="d-flex justify-content-between align-items-start">
+                <a class="text-decoration-none fw-medium" href="{% url 'reports:report_detail' report.pk %}">
+                  {{ report.predicted_disease|default:"Undiagnosed" }}
+                </a>
+                <span class="text-body-secondary small">{{ report.date_observed|date:"j M" }}</span>
+              </div>
+              <div class="small text-body-secondary">
+                {{ report.crop_planting.crop_type|default:"Unlinked crop" }} &middot; {{ report.get_severity_display }}
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <div class="empty-state">
+          <i class="bi bi-inbox empty-icon"></i>
+          <h3>No reports yet</h3>
+          <p>Submit your first disease report to see activity here.</p>
+          <a class="btn btn-success btn-sm" href="{% url 'reports:report_create' %}">New report</a>
+        </div>
+      {% endif %}
     </div>
   </div>
 </div>
@@ -132,14 +168,15 @@
         labels: diseaseLabels.length ? diseaseLabels : ['No data'],
         datasets: [{
           data: diseaseCounts.length ? diseaseCounts : [1],
-          backgroundColor: ['#198754', '#0d6efd', '#ffc107', '#dc3545', '#6f42c1', '#20c997', '#fd7e14'],
+          backgroundColor: ['#16a34a', '#0ea5e9', '#f59e0b', '#ef4444', '#8b5cf6', '#14b8a6', '#f97316'],
           borderWidth: 0
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { position: 'bottom' } }
+        cutout: '62%',
+        plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12 } } }
       }
     });
 
@@ -150,15 +187,16 @@
         datasets: [{
           label: 'Reports',
           data: read('severity-counts'),
-          backgroundColor: '#198754',
-          borderRadius: 6
+          backgroundColor: '#16a34a',
+          borderRadius: 6,
+          borderSkipped: false
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f1f5f9' } }, x: { grid: { display: false } } }
       }
     });
 

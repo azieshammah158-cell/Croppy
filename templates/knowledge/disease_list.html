@@ -2,37 +2,44 @@
 {% block title %}Disease knowledge base &middot; CropSense{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h3 mb-0">Disease knowledge base</h1>
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+  <div>
+    <h1 class="h2 mb-1">Disease knowledge base</h1>
+    <p class="text-body-secondary mb-0">Reference information on crop diseases, causes and treatments.</p>
+  </div>
   {% if user.is_authenticated and user.profile.role != 'farmer' %}
-    <a class="btn btn-outline-success" href="{% url 'knowledge:disease_create' %}">
-      <i class="bi bi-plus-lg"></i> Add disease
+    <a class="btn btn-success btn-cta" href="{% url 'knowledge:disease_create' %}">
+      <i class="bi bi-plus-lg me-1"></i>Add disease
     </a>
   {% endif %}
 </div>
 
-<div class="row g-3">
-  {% for disease in diseases %}
-    <div class="col-md-6 col-lg-4">
-      <div class="card h-100 shadow-sm">
-        <div class="card-body">
-          <h2 class="h5 card-title mb-1">
-            <a class="link-dark text-decoration-none" href="{% url 'knowledge:disease_detail' disease.name %}">
-              {{ disease.name }}
-            </a>
-          </h2>
-          {% if disease.scientific_name %}<p class="fst-italic text-body-secondary small mb-2">{{ disease.scientific_name }}</p>{% endif %}
-          <p class="card-text small">{{ disease.description|default:"No description yet."|truncatechars:140 }}</p>
-        </div>
-        <div class="card-footer bg-transparent">
-          <a class="btn btn-sm btn-outline-success" href="{% url 'knowledge:disease_detail' disease.name %}">Details &amp; treatment</a>
+{% if diseases %}
+  <div class="row g-3">
+    {% for disease in diseases %}
+      <div class="col-md-6 col-lg-4">
+        <div class="card h-100">
+          <div class="card-body">
+            <h2 class="h5 mb-1">
+              <a class="link-dark text-decoration-none" href="{% url 'knowledge:disease_detail' disease.name %}">
+                {{ disease.name }}
+              </a>
+            </h2>
+            {% if disease.scientific_name %}<p class="fst-italic text-body-secondary small mb-2">{{ disease.scientific_name }}</p>{% endif %}
+            <p class="card-text small text-body-secondary">{{ disease.description|default:"No description yet."|truncatechars:140 }}</p>
+          </div>
+          <div class="card-footer bg-transparent">
+            <a class="btn btn-sm btn-outline-success" href="{% url 'knowledge:disease_detail' disease.name %}">Details &amp; treatment</a>
+          </div>
         </div>
       </div>
-    </div>
-  {% empty %}
-    <div class="col-12">
-      <div class="alert alert-info">No diseases in the knowledge base yet.</div>
-    </div>
-  {% endfor %}
-</div>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="empty-state">
+    <i class="bi bi-book empty-icon"></i>
+    <h3>No diseases yet</h3>
+    <p>The knowledge base is empty.</p>
+  </div>
+{% endif %}
 {% endblock %}

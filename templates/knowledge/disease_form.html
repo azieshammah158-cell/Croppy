@@ -4,14 +4,22 @@
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-lg-8">
+    <nav aria-label="breadcrumb" class="mb-2">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'knowledge:disease_list' %}">Knowledge base</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Add disease</li>
+      </ol>
+    </nav>
     <div class="card shadow-sm">
       <div class="card-body p-4">
-        <h1 class="h4 mb-3">Add disease to the knowledge base</h1>
+        <h1 class="h3 mb-3">Add disease to the knowledge base</h1>
         <form method="post" enctype="multipart/form-data" novalidate>
           {% csrf_token %}
           {% include "includes/form_fields.html" %}
-          <button type="submit" class="btn btn-success">Save disease</button>
-          <a class="btn btn-link" href="{% url 'knowledge:disease_list' %}">Cancel</a>
+          <div class="d-flex flex-wrap gap-2 mt-4">
+            <button type="submit" class="btn btn-success btn-cta">Save disease</button>
+            <a class="btn btn-outline-secondary" href="{% url 'knowledge:disease_list' %}">Cancel</a>
+          </div>
         </form>
       </div>
     </div>

@@ -2,10 +2,13 @@
 {% block title %}Farms &middot; CropSense{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h1 class="h3 mb-0">Farms</h1>
-  <a class="btn btn-success" href="{% url 'farms:farm_create' %}">
-    <i class="bi bi-plus-lg"></i> New farm
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+  <div>
+    <h1 class="h2 mb-1">Farms</h1>
+    <p class="text-body-secondary mb-0">Manage your farms, fields and crop plantings.</p>
+  </div>
+  <a class="btn btn-success btn-cta" href="{% url 'farms:farm_create' %}">
+    <i class="bi bi-plus-lg me-1"></i>New farm
   </a>
 </div>
 
@@ -13,19 +16,21 @@
   <div class="row g-3">
     {% for farm in farms %}
       <div class="col-md-6 col-lg-4">
-        <div class="card h-100 shadow-sm">
+        <div class="card h-100">
           <div class="card-body">
-            <h2 class="h5 card-title mb-1">
-              <a class="link-dark text-decoration-none" href="{{ farm.get_absolute_url }}">{{ farm.name }}</a>
-            </h2>
+            <div class="d-flex align-items-start justify-content-between mb-2">
+              <h2 class="h5 mb-0">
+                <a class="link-dark text-decoration-none" href="{{ farm.get_absolute_url }}">{{ farm.name }}</a>
+              </h2>
+              <span class="badge text-bg-success-subtle text-success-emphasis">
+                {{ farm.fields.count }} field{{ farm.fields.count|pluralize }}
+              </span>
+            </div>
             <p class="text-body-secondary small mb-2">
-              Owner: {{ farm.owner.user.username }}
-              {% if farm.location_name %}&middot; {{ farm.location_name }}{% endif %}
+              <i class="bi bi-person me-1"></i>{{ farm.owner.user.username }}
+              {% if farm.location_name %}&middot; <i class="bi bi-geo-alt me-1"></i>{{ farm.location_name }}{% endif %}
             </p>
-            {% if farm.description %}<p class="card-text small">{{ farm.description|truncatechars:120 }}</p>{% endif %}
-            <span class="badge text-bg-success-subtle text-success-emphasis">
-              {{ farm.fields.count }} field{{ farm.fields.count|pluralize }}
-            </span>
+            {% if farm.description %}<p class="card-text small text-body-secondary">{{ farm.description|truncatechars:120 }}</p>{% endif %}
           </div>
           <div class="card-footer bg-transparent d-flex justify-content-between">
             <a class="btn btn-sm btn-outline-success" href="{{ farm.get_absolute_url }}">View fields</a>
@@ -38,8 +43,11 @@
     {% endfor %}
   </div>
 {% else %}
-  <div class="alert alert-info">
-    No farms yet. <a href="{% url 'farms:farm_create' %}" class="alert-link">Create your first farm</a>.
+  <div class="empty-state">
+    <i class="bi bi-geo-alt empty-icon"></i>
+    <h3>No farms yet</h3>
+    <p>Create your first farm to start tracking fields and crops.</p>
+    <a class="btn btn-success btn-sm" href="{% url 'farms:farm_create' %}">Create farm</a>
   </div>
 {% endif %}
 {% endblock %}

@@ -6,13 +6,18 @@
   <div class="col-md-6">
     <div class="card border-danger shadow-sm">
       <div class="card-body">
-        <h1 class="h4 text-danger">Delete crop planting</h1>
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <i class="bi bi-exclamation-triangle-fill text-danger fs-4"></i>
+          <h1 class="h4 text-danger mb-0">Delete crop planting</h1>
+        </div>
         <p>Delete the <strong>{{ object.crop_type }}</strong> planting? Disease reports will be kept but no
-          longer linked to this crop.</p>
+          longer linked to this crop. This cannot be undone.</p>
         <form method="post">
           {% csrf_token %}
-          <button type="submit" class="btn btn-danger">Delete permanently</button>
-          <a class="btn btn-link" href="{% url 'farms:crop_detail' object.field_id object.pk %}">Cancel</a>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-danger">Delete permanently</button>
+            <a class="btn btn-outline-secondary" href="{% url 'farms:crop_detail' object.field_id object.pk %}">Cancel</a>
+          </div>
         </form>
       </div>
     </div>

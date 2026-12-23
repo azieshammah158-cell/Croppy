@@ -4,25 +4,35 @@
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-lg-7">
+    <nav aria-label="breadcrumb" class="mb-2">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'reports:report_list' %}">Reports</a></li>
+        <li class="breadcrumb-item"><a href="{% url 'reports:report_detail' report.pk %}">#{{ report.pk }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Diagnose</li>
+      </ol>
+    </nav>
     <div class="card shadow-sm">
       <div class="card-body p-4">
-        <h1 class="h4 mb-1">Diagnose report #{{ report.pk }}</h1>
-        <p class="text-body-secondary small">
+        <h1 class="h3 mb-1">Diagnose report #{{ report.pk }}</h1>
+        <p class="text-body-secondary small mb-3">
           {{ report.crop_planting.crop_type|default:"Unlinked crop" }} &middot;
           observed {{ report.date_observed|date:"j M Y" }}
         </p>
 
         {% if diagnosis %}
-          <div class="alert alert-info">
-            Current diagnosis: <strong>{{ diagnosis.predicted_disease }}</strong>
-            (confidence {{ diagnosis.confidence|floatformat:2 }},
-            {{ diagnosis.get_status_display }}).
-            {% if treatment %}<br>Recommended: {{ treatment }}{% endif %}
+          <div class="alert alert-info d-flex align-items-start gap-2">
+            <i class="bi bi-activity fs-5"></i>
+            <div>
+              Current diagnosis: <strong>{{ diagnosis.predicted_disease }}</strong>
+              (confidence {{ diagnosis.confidence|floatformat:2 }},
+              {{ diagnosis.get_status_display }}).
+              {% if treatment %}<br>Recommended: {{ treatment }}{% endif %}
+            </div>
           </div>
         {% endif %}
 
         {% if can_review %}
-          <h2 class="h6 mt-4">Override diagnosis</h2>
+          <h2 class="h5 mt-3">Override diagnosis</h2>
           <form method="post" novalidate>
             {% csrf_token %}
             <div class="mb-3">
@@ -40,16 +50,18 @@
               <label class="form-label" for="override_notes">Treatment notes</label>
               <textarea class="form-control" id="override_notes" name="override_notes" rows="3"></textarea>
             </div>
-            <button type="submit" class="btn btn-warning">Save override</button>
-            <a class="btn btn-link" href="{% url 'reports:report_detail' report.pk %}">Back to report</a>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="submit" class="btn btn-warning">Save override</button>
+              <a class="btn btn-outline-secondary" href="{% url 'reports:report_detail' report.pk %}">Back to report</a>
+            </div>
           </form>
         {% else %}
           <form method="post">
             {% csrf_token %}
-            <button type="submit" class="btn btn-success">
-              <i class="bi bi-activity"></i> Run diagnosis on photos
+            <button type="submit" class="btn btn-success btn-cta">
+              <i class="bi bi-activity me-1"></i> Run diagnosis on photos
             </button>
-            <a class="btn btn-link" href="{% url 'reports:report_detail' report.pk %}">Back to report</a>
+            <a class="btn btn-outline-secondary ms-2" href="{% url 'reports:report_detail' report.pk %}">Back to report</a>
           </form>
         {% endif %}
       </div>

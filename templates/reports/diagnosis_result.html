@@ -4,15 +4,39 @@
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-lg-7">
+    <nav aria-label="breadcrumb" class="mb-2">
+      <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item"><a href="{% url 'dashboard:index' %}">Dashboard</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Diagnosis result</li>
+      </ol>
+    </nav>
     <div class="card shadow-sm">
       <div class="card-body p-4">
-        <h1 class="h4 mb-3">Diagnosis result</h1>
-        <p class="mb-1"><strong>Prediction:</strong> {{ disease_slug }}</p>
-        <p><strong>Confidence:</strong> {{ confidence|floatformat:2 }}</p>
-        <h2 class="h6">Recommended treatment</h2>
-        <p>{{ recommended_treatment }}</p>
-        <a class="btn btn-success" href="{% url 'reports:report_create' %}">Create a report</a>
-        <a class="btn btn-link" href="{% url 'dashboard:index' %}">Back to dashboard</a>
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <span class="stat-icon bg-success-subtle text-success"><i class="bi bi-activity"></i></span>
+          <div>
+            <h1 class="h3 mb-0">Diagnosis result</h1>
+            <p class="text-body-secondary mb-0">Model prediction for the uploaded photo.</p>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <p class="text-body-secondary small text-uppercase mb-1">Predicted disease</p>
+          <h2 class="h2 mb-2">{{ disease_slug|default:"Unknown" }}</h2>
+          <p class="mb-1"><strong>Confidence:</strong> {{ confidence|floatformat:2 }}</p>
+          <div class="progress" role="progressbar" aria-valuenow="{{ confidence|floatformat:0 }}" aria-valuemin="0" aria-valuemax="1">
+            <div class="progress-bar" style="width: {% widthratio confidence 1 100 %}%"></div>
+          </div>
+        </div>
+
+        <hr class="hr-soft">
+        <h3 class="h6">Recommended treatment</h3>
+        <p>{{ recommended_treatment|default:"No treatment recorded." }}</p>
+
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <a class="btn btn-success btn-cta" href="{% url 'reports:report_create' %}">Create a report</a>
+          <a class="btn btn-outline-secondary" href="{% url 'dashboard:index' %}">Back to dashboard</a>
+        </div>
       </div>
     </div>
   </div>
